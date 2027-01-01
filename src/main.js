@@ -13,19 +13,76 @@ import {
   renderMahjongView,
 } from './modules/mahjong.js';
 
+const ROUTE_STORAGE_KEY = 'mkv_active_route';
+const VALID_MODULES = new Set(['hub', 'mahjong', 'lol']);
+const VALID_MJ_TABS = new Set(['standings', 'rounds', 'fan', 'settings']);
+const VALID_LOL_TABS = new Set(['standings', 'party', 'solo', 'augments', 'settings']);
+
+function parseRouteString(raw) {
+  const cleaned = String(raw || '').replace(/^#\/?/, '').trim();
+  if (!cleaned) return null;
+  const [modRaw, tabRaw] = cleaned.split('/');
+  const mod = VALID_MODULES.has(modRaw) ? modRaw : null;
+  if (!mod) return null;
+  if (mod === 'mahjong') {
+    return { activeModule: 'mahjong', mahjongTab: VALID_MJ_TABS.has(tabRaw) ? tabRaw : 'standings' };
+  }
+  if (mod === 'lol') {
+    return { activeModule: 'lol', lolTab: VALID_LOL_TABS.has(tabRaw) ? tabRaw : 'standings' };
+  }
+  return { activeModule: 'hub' };
+}
+
+function loadInitialRoute() {
+  const fromHash = parseRouteString(window.location.hash);
+  if (fromHash) return fromHash;
+  try {
+    const fromStorage = parseRouteString(window.localStorage.getItem(ROUTE_STORAGE_KEY));
+    if (fromStorage) return fromStorage;
+  } catch {
+    // Ignore storage access errors
+  }
+  return { activeModule: 'hub', mahjongTab: 'standings', lolTab: 'standings' };
+}
+
+function currentRouteHash() {
+  if (state.activeModule === 'lol') return `#lol/${state.lolTab}`;
+  if (state.activeModule === 'mahjong') return `#mahjong/${state.mahjongTab}`;
+  return '#hub';
+}
+
+function persistRoute() {
+  const hash = currentRouteHash();
+  try {
+    window.localStorage.setItem(ROUTE_STORAGE_KEY, hash);
+  } catch {
+    // Ignore storage errors
+  }
+  if (window.location.hash !== hash) {
+    try {
+      window.history.replaceState(null, '', hash);
+    } catch {
+      window.location.hash = hash;
+    }
+  }
+}
+
+const initialRoute = loadInitialRoute();
+
 const state = {
   checkingAuth: true,
   authenticated: false,
   loadingData: false,
+  refreshingData: false,
 
   pinDigits: ['', '', '', ''],
   pinError: '',
   pinSubmitting: false,
 
   // Active portal module: 'hub' | 'mahjong' | 'lol'
-  activeModule: 'hub',
+  activeModule: initialRoute.activeModule || 'hub',
   // Active Mahjong tab: 'standings' | 'rounds' | 'fan' | 'settings'
-  mahjongTab: 'standings',
+  mahjongTab: initialRoute.mahjongTab || 'standings',
   activeSeasonId: '2027',
   expandedPlayers: new Set(),
 
@@ -35,7 +92,7 @@ const state = {
   fanRules: [],
 
   // League of Legends (ARAM: Mayhem) state
-  lolTab: 'standings',
+  lolTab: initialRoute.lolTab || 'standings',
   lolPeriod: '2027',
   lolSortBy: 'penalty',
   lolConfig: { minGamesThreshold: 5, syncToken: '', lastSyncAt: '', lastSyncSummary: '' },
@@ -93,10 +150,10 @@ async function loadLeagueData() {
     state.lolConfig = lolData.config || { minGamesThreshold: 5, syncToken: '', lastSyncAt: '', lastSyncSummary: '' };
     state.lolPlayers = lolData.players || [];
     state.lolMatches = lolData.matches || [];
+    persistRoute();
   } catch (err) {
     if (err.status === 401) {
       state.authenticated = false;
-      state.activeModule = 'hub';
     } else {
       showToast(err.message || '載入資料失敗', 'error');
     }
@@ -116,9 +173,39 @@ async function refreshLolData() {
   } catch (err) {
     if (err.status === 401) {
       state.authenticated = false;
-      state.activeModule = 'hub';
       render();
     }
+  }
+}
+
+async function refreshActiveModuleData() {
+  if (state.refreshingData) return;
+  state.refreshingData = true;
+  render();
+  try {
+    if (state.activeModule === 'lol') {
+      const lolData = await api.getLolData();
+      state.lolConfig = lolData.config || state.lolConfig;
+      state.lolPlayers = lolData.players || [];
+      state.lolMatches = lolData.matches || [];
+    } else if (state.activeModule === 'mahjong') {
+      const data = await api.getData();
+      state.seasons = data.seasons || [];
+      state.players = data.players || [];
+      state.rounds = data.rounds || [];
+      state.fanRules = data.fanRules || [];
+    } else {
+      await loadLeagueData();
+    }
+  } catch (err) {
+    if (err.status === 401) {
+      state.authenticated = false;
+    } else {
+      showToast(err.message || '更新失敗', 'error');
+    }
+  } finally {
+    state.refreshingData = false;
+    render();
   }
 }
 
@@ -132,7 +219,6 @@ async function submitPin() {
     await api.verifyPin(pin);
     state.authenticated = true;
     state.pinDigits = ['', '', '', ''];
-    state.activeModule = 'hub';
     await loadLeagueData();
   } catch (err) {
     state.pinError = err.message || 'PIN 碼不正確';
@@ -220,6 +306,11 @@ function renderHeader() {
           ${moduleLabel ? `<span class="brand-module">${moduleLabel}</span>` : ''}
         </button>
         <div class="header-actions">
+          ${
+            state.activeModule !== 'hub'
+              ? `<button type="button" class="btn btn-outline btn-sm" data-action="refresh-data" ${state.refreshingData ? 'disabled' : ''}>${state.refreshingData ? '更新中...' : '↻ 更新'}</button>`
+              : ''
+          }
           ${
             state.activeModule !== 'hub'
               ? `<button type="button" class="btn btn-outline btn-sm" data-action="enter-module" data-module="hub">切換</button>`
@@ -382,11 +473,14 @@ function bindAppEvents() {
     if (action === 'logout') {
       await api.logout();
       state.authenticated = false;
-      state.activeModule = 'hub';
       state.pinDigits = ['', '', '', ''];
       render();
+    } else if (action === 'refresh-data') {
+      await refreshActiveModuleData();
+      showToast('已更新最新資料');
     } else if (action === 'enter-module') {
       state.activeModule = btn.dataset.module;
+      persistRoute();
       render();
       window.scrollTo({ top: 0 });
       if (state.activeModule === 'lol') {
@@ -394,10 +488,12 @@ function bindAppEvents() {
       }
     } else if (action === 'switch-mj-tab') {
       state.mahjongTab = btn.dataset.tab;
+      persistRoute();
       render();
       window.scrollTo({ top: 0 });
     } else if (action === 'switch-lol-tab') {
       state.lolTab = btn.dataset.tab;
+      persistRoute();
       render();
       window.scrollTo({ top: 0 });
     } else if (action === 'switch-lol-period') {
@@ -444,13 +540,33 @@ function bindAppEvents() {
       } catch (err) {
         showToast(err.message || '移除失敗', 'error');
       }
+    } else if (action === 'copy-lol-autosync-cmd') {
+      const origin = btn.dataset.origin || window.location.origin;
+      const token = state.lolConfig?.syncToken || '';
+      const cmd = `curl -sSL -H "Authorization: Bearer ${token}" "${origin}/api/lol/sync-script/install-autosync" | bash`;
+      try {
+        await navigator.clipboard.writeText(cmd);
+        showToast('已複製自動同步安裝指令（貼到 Mac 終端機執行一次即可）');
+      } catch {
+        window.prompt('複製以下指令貼到 Mac 終端機執行：', cmd);
+      }
+    } else if (action === 'copy-lol-uninstall-cmd') {
+      const origin = btn.dataset.origin || window.location.origin;
+      const token = state.lolConfig?.syncToken || '';
+      const cmd = `curl -sSL -H "Authorization: Bearer ${token}" "${origin}/api/lol/sync-script/uninstall-autosync" | bash`;
+      try {
+        await navigator.clipboard.writeText(cmd);
+        showToast('已複製停用自動同步指令');
+      } catch {
+        window.prompt('複製以下指令貼到 Mac 終端機執行：', cmd);
+      }
     } else if (action === 'copy-lol-sync-cmd') {
       const origin = btn.dataset.origin || window.location.origin;
       const token = state.lolConfig?.syncToken || '';
       const cmd = `curl -sSL -H "Authorization: Bearer ${token}" "${origin}/api/lol/sync-script/raw" | python3 -`;
       try {
         await navigator.clipboard.writeText(cmd);
-        showToast('已複製終端機同步指令');
+        showToast('已複製手動同步指令');
       } catch {
         window.prompt('複製以下指令貼到 Mac 終端機執行：', cmd);
       }
@@ -763,5 +879,14 @@ async function boot() {
     render();
   }
 }
+
+window.addEventListener('hashchange', () => {
+  const parsed = parseRouteString(window.location.hash);
+  if (!parsed) return;
+  state.activeModule = parsed.activeModule;
+  if (parsed.mahjongTab) state.mahjongTab = parsed.mahjongTab;
+  if (parsed.lolTab) state.lolTab = parsed.lolTab;
+  if (state.authenticated) render();
+});
 
 boot();

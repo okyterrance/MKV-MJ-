@@ -694,8 +694,10 @@ function renderSettingsTab(state, partyCount, soloCount) {
         </div>
 
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <a href="/api/lol/sync-script/command" class="btn btn-primary" download="MKV_Sync_LoL.command">下載同步檔 (.command)</a>
-          <button type="button" class="btn btn-outline" data-action="copy-lol-sync-cmd" data-origin="${escapeHtml(origin)}">複製終端機指令</button>
+          <button type="button" class="btn btn-primary" data-action="copy-lol-autosync-cmd" data-origin="${escapeHtml(origin)}">複製自動同步指令</button>
+          <a href="/api/lol/sync-script/autosync.command" class="btn btn-outline" download="MKV_AutoSync_LoL.command">下載自動同步檔 (.command)</a>
+          <button type="button" class="btn btn-outline" data-action="copy-lol-sync-cmd" data-origin="${escapeHtml(origin)}">手動同步指令</button>
+          <button type="button" class="btn btn-ghost" data-action="copy-lol-uninstall-cmd" data-origin="${escapeHtml(origin)}">停用自動同步</button>
           <button type="button" class="btn btn-ghost" data-action="rotate-lol-token">重設 Token</button>
         </div>
       </div>

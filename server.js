@@ -1309,6 +1309,193 @@ app.get('/api/lol/sync-script/raw', requirePinOrSyncAuth, async (req, res) => {
   }
 });
 
+function buildMacAutoSyncInstaller(origin, syncToken, pauseAtEnd = false) {
+  const safeUrl = String(origin || 'https://mkvillage.com').replace(/'/g, '').replace(/\/+$/, '');
+  const safeToken = String(syncToken || '').replace(/'/g, '');
+  const lines = [
+    '#!/bin/bash',
+    'set -euo pipefail',
+    '',
+    'APP_DIR="$HOME/Library/Application Support/MKVillage"',
+    'AGENT_DIR="$HOME/Library/LaunchAgents"',
+    'LOG_DIR="$HOME/Library/Logs"',
+    'PLIST="$AGENT_DIR/com.mkvillage.lol-sync.plist"',
+    'RUNNER="$APP_DIR/run_sync.sh"',
+    'CONFIG="$APP_DIR/config.env"',
+    'LOG_FILE="$LOG_DIR/MKVillage-LoL-Sync.log"',
+    'LABEL="com.mkvillage.lol-sync"',
+    '',
+    'mkdir -p "$APP_DIR" "$AGENT_DIR" "$LOG_DIR"',
+    '',
+    'PYTHON_BIN="$(command -v python3 || true)"',
+    'if [ -z "$PYTHON_BIN" ]; then',
+    '  for cand in /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Python.framework/Versions/Current/bin/python3 /usr/bin/python3; do',
+    '    if [ -x "$cand" ]; then PYTHON_BIN="$cand"; break; fi',
+    '  done',
+    'fi',
+    'if [ -z "$PYTHON_BIN" ]; then',
+    '  echo "❌ 搵唔到 python3，請先安裝 Python 3。"',
+    '  exit 1',
+    'fi',
+    '',
+    'cat > "$CONFIG" <<MKV_CFG_EOF',
+    `MKV_URL='${safeUrl}'`,
+    `MKV_SYNC_TOKEN='${safeToken}'`,
+    'PYTHON_BIN="$PYTHON_BIN"',
+    'MKV_CFG_EOF',
+    'chmod 600 "$CONFIG"',
+    '',
+    'cat > "$RUNNER" <<\'MKV_RUN_EOF\'',
+    '#!/bin/bash',
+    'export PATH="/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"',
+    '',
+    'if ! pgrep -f "LeagueClientUx" >/dev/null 2>&1; then',
+    '  exit 0',
+    'fi',
+    '',
+    'LOCK_DIR="/tmp/mkv_lol_sync.lock"',
+    'if ! mkdir "$LOCK_DIR" 2>/dev/null; then',
+    '  OLD_PID="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"',
+    '  if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then',
+    '    exit 0',
+    '  fi',
+    '  rm -rf "$LOCK_DIR"',
+    '  mkdir "$LOCK_DIR" 2>/dev/null || exit 0',
+    'fi',
+    'echo $$ > "$LOCK_DIR/pid"',
+    'trap \'rm -rf "$LOCK_DIR"\' EXIT',
+    '',
+    'APP_DIR="$HOME/Library/Application Support/MKVillage"',
+    'LOG_FILE="$HOME/Library/Logs/MKVillage-LoL-Sync.log"',
+    '# shellcheck source=/dev/null',
+    'source "$APP_DIR/config.env"',
+    '',
+    'PY="${PYTHON_BIN:-$(command -v python3 || echo /usr/bin/python3)}"',
+    'TMP_PY="$APP_DIR/sync_lol.py.tmp"',
+    'if curl -fsSL --max-time 15 -H "Authorization: Bearer ${MKV_SYNC_TOKEN}" "${MKV_URL}/api/lol/sync-script/raw" -o "$TMP_PY" 2>/dev/null; then',
+    '  if head -n 1 "$TMP_PY" | grep -q "python3"; then',
+    '    mv "$TMP_PY" "$APP_DIR/sync_lol.py"',
+    '  else',
+    '    rm -f "$TMP_PY"',
+    '  fi',
+    'else',
+    '  rm -f "$TMP_PY"',
+    'fi',
+    '',
+    'if [ ! -f "$APP_DIR/sync_lol.py" ]; then',
+    '  echo "[$(date "+%Y-%m-%d %H:%M:%S")] ❌ 無法下載同步腳本"',
+    '  exit 1',
+    'fi',
+    '',
+    'echo "=== [$(date "+%Y-%m-%d %H:%M:%S")] Auto Sync ==="',
+    'MKV_URL="$MKV_URL" MKV_SYNC_TOKEN="$MKV_SYNC_TOKEN" "$PY" "$APP_DIR/sync_lol.py"',
+    '',
+    'if [ -f "$LOG_FILE" ] && [ "$(wc -l < "$LOG_FILE" | tr -d " ")" -gt 600 ]; then',
+    '  tail -n 300 "$LOG_FILE" > "${LOG_FILE}.trim" && mv "${LOG_FILE}.trim" "$LOG_FILE"',
+    'fi',
+    'MKV_RUN_EOF',
+    'chmod 700 "$RUNNER"',
+    '',
+    '# Pre-fetch sync_lol.py immediately so local cache is ready',
+    `curl -fsSL --max-time 20 -H "Authorization: Bearer ${safeToken}" "${safeUrl}/api/lol/sync-script/raw" -o "$APP_DIR/sync_lol.py"`,
+    '',
+    'cat > "$PLIST" <<MKV_PLIST_EOF',
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0">',
+    '<dict>',
+    '  <key>Label</key>',
+    '  <string>com.mkvillage.lol-sync</string>',
+    '  <key>ProgramArguments</key>',
+    '  <array>',
+    '    <string>/bin/bash</string>',
+    '    <string>$RUNNER</string>',
+    '  </array>',
+    '  <key>StartInterval</key>',
+    '  <integer>120</integer>',
+    '  <key>RunAtLoad</key>',
+    '  <true/>',
+    '  <key>ProcessType</key>',
+    '  <string>Background</string>',
+    '  <key>StandardOutPath</key>',
+    '  <string>$LOG_FILE</string>',
+    '  <key>StandardErrorPath</key>',
+    '  <string>$LOG_FILE</string>',
+    '</dict>',
+    '</plist>',
+    'MKV_PLIST_EOF',
+    '',
+    'if pgrep -f "LeagueClientUx" >/dev/null 2>&1; then',
+    '  echo "🔄 偵測到 LoL 運行中，即時同步一次..."',
+    '  "$RUNNER" || true',
+    '  echo ""',
+    'fi',
+    '',
+    'UID_NUM="$(id -u)"',
+    'launchctl bootout "gui/$UID_NUM/$LABEL" >/dev/null 2>&1 || launchctl unload "$PLIST" >/dev/null 2>&1 || true',
+    'launchctl bootstrap "gui/$UID_NUM" "$PLIST" >/dev/null 2>&1 || launchctl load -w "$PLIST"',
+    '',
+    'echo "✅ 已啟用 MK Village 英雄聯盟背景自動同步！"',
+    'echo "   • 每 2 分鐘檢查一次（只喺開住 LoL 客戶端時同步，唔開 LoL 零耗電）"',
+    'echo "   • 開機自動啟動，腳本會自動跟網站更新"',
+    'echo "   • 日誌位置：$LOG_FILE"',
+    'if ! pgrep -f "LeagueClientUx" >/dev/null 2>&1; then',
+    '  echo "ℹ️  目前未開 LoL，下次開 LoL 就會自動開始同步。"',
+    'fi',
+  ];
+
+  if (pauseAtEnd) {
+    lines.push('echo ""', 'read -n 1 -s -r -p "完成。按任意鍵關閉視窗..."', 'echo ""');
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+app.get('/api/lol/sync-script/install-autosync', requirePinOrSyncAuth, async (req, res) => {
+  try {
+    const cfg = await getLolConfig(true);
+    const origin = getRequestOrigin(req);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(buildMacAutoSyncInstaller(origin, cfg.syncToken, false));
+  } catch (err) {
+    console.error('Serve autosync installer error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR' });
+  }
+});
+
+app.get('/api/lol/sync-script/autosync.command', requirePinAuth, async (req, res) => {
+  try {
+    const cfg = await getLolConfig(true);
+    const origin = getRequestOrigin(req);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="MKV_AutoSync_LoL.command"');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(buildMacAutoSyncInstaller(origin, cfg.syncToken, true));
+  } catch (err) {
+    console.error('Download autosync command error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR' });
+  }
+});
+
+app.get('/api/lol/sync-script/uninstall-autosync', requirePinOrSyncAuth, async (_req, res) => {
+  const script = [
+    '#!/bin/bash',
+    'set -euo pipefail',
+    'LABEL="com.mkvillage.lol-sync"',
+    'PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"',
+    'UID_NUM="$(id -u)"',
+    'launchctl bootout "gui/$UID_NUM/$LABEL" >/dev/null 2>&1 || launchctl unload "$PLIST" >/dev/null 2>&1 || true',
+    'rm -f "$PLIST"',
+    'rm -rf "$HOME/Library/Application Support/MKVillage" "/tmp/mkv_lol_sync.lock"',
+    'echo "✅ 已停用並移除 MK Village 英雄聯盟背景自動同步。"',
+    '',
+  ].join('\n');
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(script);
+});
+
 // Static assets & SPA fallback
 app.use(
   express.static(distDir, {
