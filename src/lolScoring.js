@@ -109,9 +109,10 @@ export function countSupportItems(participant) {
 
 /**
  * Low-damage penalty rule per team:
- * - Win: lowest-damage 1 player on the team gets +1 point.
+ * - Win: highest-damage 1 player on the team gets -1 point;
+ *        lowest-damage 1 player on the team gets +1 point.
  * - Loss: lowest-damage 2 players on the team get +1 point.
- * - Support exemption: a player with >= 3 Support items is exempt (0 points),
+ * - Support exemption: a player with >= 3 Support items is exempt from +1 (0 points),
  *   and the penalty does NOT shift upward to the 3rd/4th place player.
  */
 export function annotateMatchPenalties(match) {
@@ -142,19 +143,28 @@ export function annotateMatchPenalties(match) {
     const bottomSlots = teamWon ? 1 : 2;
     const cutoffIdx = Math.min(bottomSlots, ascSorted.length) - 1;
     const cutoffDmg = cutoffIdx >= 0 ? Number(ascSorted[cutoffIdx].p.damageToChampions) || 0 : -1;
+    const topDmg = descSorted.length > 0 ? Number(descSorted[0].p.damageToChampions) || 0 : -1;
 
     for (const { p, idx } of members) {
       const supportItemCount = countSupportItems(p);
       const isSupport = supportItemCount >= 3;
       const dmg = Number(p.damageToChampions) || 0;
-      const inBottomSlot = ascSorted.length > 0 && dmg <= cutoffDmg;
+      const isTopDmgWin = teamWon && descSorted.length > 1 && dmg === topDmg;
+      const inBottomSlot = ascSorted.length > 0 && dmg <= cutoffDmg && !isTopDmgWin;
       const supportExempt = inBottomSlot && isSupport;
-      const penaltyPoints = inBottomSlot && !isSupport ? 1 : 0;
+
+      let penaltyPoints = 0;
+      if (isTopDmgWin) {
+        penaltyPoints = -1;
+      } else if (inBottomSlot && !isSupport) {
+        penaltyPoints = 1;
+      }
 
       metaByIndex.set(idx, {
         supportItemCount,
         isSupport,
         supportExempt,
+        isTopDmgWin,
         penaltyPoints,
         teamDmgRank: dmgRankByIdx.get(idx) || 0,
       });
@@ -167,6 +177,7 @@ export function annotateMatchPenalties(match) {
       supportItemCount: 0,
       isSupport: false,
       supportExempt: false,
+      isTopDmgWin: false,
       penaltyPoints: 0,
       teamDmgRank: 0,
     }),
@@ -253,6 +264,8 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
       maxDamageChamp: '',
       maxDamageDate: '',
       penaltyPoints: 0,
+      penaltyAdded: 0,
+      carryReduced: 0,
       supportExemptCount: 0,
       supportGames: 0,
       transmuteTotal: 0,
@@ -289,7 +302,10 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
       st.totalDamage += dmg;
       st.totalDamageShare += share;
       st.totalDamageTaken += taken;
-      st.penaltyPoints += Number(p.penaltyPoints) || 0;
+      const pts = Number(p.penaltyPoints) || 0;
+      st.penaltyPoints += pts;
+      if (pts > 0) st.penaltyAdded += pts;
+      if (pts < 0) st.carryReduced += Math.abs(pts);
       if (p.supportExempt) st.supportExemptCount += 1;
       if (p.isSupport) st.supportGames += 1;
 
@@ -537,12 +553,14 @@ export function exportLolExcel(period, standings, partyMatches, soloMatches, aug
 
   // Sheet 1: 開黑排名
   const rankRows = [
-    ['排名', 'Riot ID', '資格', '低輸出分', 'SUP豁免', '開黑場數', '勝場', '敗場', '勝率', '場均傷害', '傷害佔比', '場均擊殺', '場均死亡', '場均助攻', 'KDA', '場均承傷', '單場最高傷', '質變次數'],
+    ['排名', 'Riot ID', '資格', '低輸出分', '加分(+1)', '最高傷減分(-1)', 'SUP豁免', '開黑場數', '勝場', '敗場', '勝率', '場均傷害', '傷害佔比', '場均擊殺', '場均死亡', '場均助攻', 'KDA', '場均承傷', '單場最高傷', '質變次數'],
     ...standings.allOrdered.map((p) => [
       p.rank ?? '-',
       p.riotId,
       p.qualified ? '正式' : `未達 ${standings.threshold} 場`,
       p.penaltyPoints,
+      p.penaltyAdded || 0,
+      p.carryReduced || 0,
       p.supportExemptCount,
       p.games,
       p.wins,
@@ -573,7 +591,7 @@ export function exportLolExcel(period, standings, partyMatches, soloMatches, aug
         p.canonicalRiotId || p.riotId,
         p.championName,
         p.teamDmgRank || '',
-        p.penaltyPoints ? '+1' : '0',
+        p.penaltyPoints > 0 ? '+1' : p.penaltyPoints < 0 ? '-1' : '0',
         p.supportExempt ? 'SUP 豁免' : p.isSupport ? 'SUP' : '',
         p.kills,
         p.deaths,

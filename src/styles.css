@@ -1272,22 +1272,23 @@ button {
 }
 
 .lol-award-label {
-  font-size: 11px;
+  font-family: var(--font-serif);
+  font-size: 19px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
   color: var(--accent);
 }
 
 .lol-award-player {
-  font-family: var(--font-serif);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text-primary);
   overflow-wrap: anywhere;
 }
 
 .lol-award-val {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -1414,6 +1415,18 @@ button {
   font-weight: 700;
   border-radius: var(--radius);
   background: var(--tone-negative);
+  color: #ffffff;
+}
+
+.lol-carry-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: var(--radius);
+  background: var(--accent);
   color: #ffffff;
 }
 

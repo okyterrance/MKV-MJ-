@@ -103,9 +103,10 @@ function renderStandingRow(state, p, sortBy) {
       ? p.topChamps.map((c) => `${c.name} (${c.games})`).join(' · ')
       : '—';
 
+  const scoreTone = p.penaltyPoints > 0 ? 'val-neg' : p.penaltyPoints < 0 ? 'val-pos' : '';
   const penaltyCol = `
-    <div class="score-total tabular ${p.penaltyPoints > 0 ? 'val-neg' : ''}">${p.games > 0 ? `${p.penaltyPoints} 分` : '—'}</div>
-    ${p.supportExemptCount > 0 ? `<div class="cell-secondary tabular">SUP 豁免 ${p.supportExemptCount}</div>` : ''}
+    <div class="score-total tabular ${scoreTone}">${p.games > 0 ? `${p.penaltyPoints} 分` : '—'}</div>
+    ${p.carryReduced > 0 || p.supportExemptCount > 0 ? `<div class="cell-secondary tabular">${[p.carryReduced > 0 ? `最高傷 -${p.carryReduced}` : '', p.supportExemptCount > 0 ? `SUP豁免 ${p.supportExemptCount}` : ''].filter(Boolean).join(' · ')}</div>` : ''}
   `;
 
   const dmgCol = `
@@ -132,7 +133,7 @@ function renderStandingRow(state, p, sortBy) {
             <div class="cell-secondary tabular">死 ${p.games > 0 ? formatDecimal(p.avgDeaths, 1) : '—'} · ${p.games > 0 ? formatDecimal(p.kda, 2) : '—'} KDA</div>
           `
               : `
-            <div class="cell-primary tabular ${p.penaltyPoints > 0 ? 'val-neg' : ''}">${p.games > 0 ? `${p.penaltyPoints} 分` : '—'}</div>
+            <div class="cell-primary tabular ${scoreTone}">${p.games > 0 ? `${p.penaltyPoints} 分` : '—'}</div>
             <div class="cell-secondary tabular">死 ${p.games > 0 ? formatDecimal(p.avgDeaths, 1) : '—'} · ${p.games > 0 ? formatDecimal(p.kda, 2) : '—'} KDA</div>
           `
           }
@@ -148,7 +149,7 @@ function renderStandingRow(state, p, sortBy) {
           <div class="detail-grid">
             <div>
               <div class="detail-stat-label">低輸出分</div>
-              <div class="detail-stat-val tabular ${p.penaltyPoints > 0 ? 'val-neg' : ''}">${p.penaltyPoints} 分（${p.games > 0 ? formatPct1(p.penaltyRate) : '—'}）</div>
+              <div class="detail-stat-val tabular ${scoreTone}">${p.penaltyPoints} 分（+${p.penaltyAdded || 0} / -${p.carryReduced || 0}）</div>
             </div>
             <div>
               <div class="detail-stat-label">SUP 豁免</div>
@@ -311,7 +312,7 @@ function renderStandingsTab(state, standings) {
             <div class="stats-player-cell">${escapeHtml(p.riotId)}</div>
             <div class="stats-metric-cell align-right">
               <span class="stats-mobile-label">低輸出分</span>
-              <span class="stats-cell-num tabular ${statLeaders.maxPenaltyPoints > 0 && p.penaltyPoints === statLeaders.maxPenaltyPoints ? 'val-neg' : ''}">${p.games > 0 ? p.penaltyPoints : '—'}</span>
+              <span class="stats-cell-num tabular ${statLeaders.maxPenaltyPoints > 0 && p.penaltyPoints === statLeaders.maxPenaltyPoints ? 'val-neg' : p.penaltyPoints < 0 ? 'val-pos' : ''}">${p.games > 0 ? p.penaltyPoints : '—'}</span>
             </div>
             <div class="stats-metric-cell align-right">
               <span class="stats-mobile-label">場均傷害</span>
@@ -337,9 +338,9 @@ function renderStandingsTab(state, standings) {
         <h2 class="section-title">計分規則</h2>
       </div>
       <div class="formula-box">
-        <div><strong>低輸出加分（越高分越戇鳩）</strong></div>
+        <div><strong>低輸出分（越高分越戇鳩 · 2027 年起計）</strong></div>
         <ul>
-          <li>勝場：隊內輸出最低（第 5 名）+1 分</li>
+          <li>勝場：隊內輸出最高（第 1 名）-1 分；輸出最低（第 5 名）+1 分</li>
           <li>敗場：隊內輸出最低兩位（第 4、第 5 名）各 +1 分</li>
           <li>Support 豁免：出 ≥ 3 件輔助裝（軟輔／治療護盾裝，坦克裝不計）不加分，亦不順延累及上一名</li>
         </ul>
@@ -351,7 +352,12 @@ function renderStandingsTab(state, standings) {
 function renderParticipantRow(p, isTracked) {
   const winCls = p.win ? 'is-win' : 'is-loss';
   const kdaText = `${p.kills} / ${p.deaths} / ${p.assists}`;
-  const penaltyBadge = p.penaltyPoints > 0 ? `<span class="lol-penalty-badge tabular">+1 分</span>` : '';
+  const penaltyBadge =
+    p.penaltyPoints > 0
+      ? `<span class="lol-penalty-badge tabular">+1 分</span>`
+      : p.penaltyPoints < 0
+        ? `<span class="lol-carry-badge tabular">-1 分</span>`
+        : '';
   const supBadge = p.supportExempt
     ? `<span class="lol-sup-badge is-exempt">SUP 豁免</span>`
     : p.isSupport

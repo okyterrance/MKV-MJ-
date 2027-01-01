@@ -36,7 +36,7 @@ const state = {
 
   // League of Legends (ARAM: Mayhem) state
   lolTab: 'standings',
-  lolPeriod: 'ALL',
+  lolPeriod: '2027',
   lolSortBy: 'penalty',
   lolConfig: { minGamesThreshold: 5, syncToken: '', lastSyncAt: '', lastSyncSummary: '' },
   lolPlayers: [],
