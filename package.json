@@ -1,6 +1,6 @@
 {
-  "name": "mkv-mahjong-league",
-  "version": "1.0.0",
+  "name": "mk-village-mahjong",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,12 +10,12 @@
     "lint:rules": "eslint firestore.rules"
   },
   "dependencies": {
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "firebase-admin": "^13.2.0"
   },
   "devDependencies": {
     "@firebase/eslint-plugin-security-rules": "0.0.2",
     "eslint": "^9.0.0",
-    "firebase": "^11.6.1",
     "vite": "^6.3.5",
     "xlsx": "^0.18.5"
   }

@@ -1,8 +1,20 @@
 {
   "entities": {
+    "AppConfig": {
+      "title": "League Access Config",
+      "description": "Server-managed hashed 4-digit PIN and session signing secret.",
+      "type": "object",
+      "properties": {
+        "pinSalt": { "type": "string", "maxLength": 128 },
+        "pinHash": { "type": "string", "maxLength": 256 },
+        "sessionSecret": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "description": "Firestore server timestamp" }
+      },
+      "required": ["pinSalt", "pinHash", "sessionSecret", "updatedAt"]
+    },
     "Season": {
       "title": "Mahjong League Season",
-      "description": "Configuration and scoring parameters for an annual Mahjong league season.",
+      "description": "Configuration and scoring parameters for a league season.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 20, "pattern": "^[0-9]{4}(-[a-z0-9]+)?$" },
@@ -11,51 +23,47 @@
         "basePointsPerRound": { "type": "number" },
         "attendanceThreshold": { "type": "number" },
         "hkdDivisor": { "type": "number" },
-        "topZoneCount": { "type": "number" },
-        "relegationCount": { "type": "number" },
         "isArchived": { "type": "boolean" },
-        "ownerId": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "description": "Firestore server timestamp" },
         "updatedAt": { "type": "string", "description": "Firestore server timestamp" }
       },
       "required": [
         "id", "name", "year", "basePointsPerRound", "attendanceThreshold",
-        "hkdDivisor", "topZoneCount", "relegationCount", "isArchived",
-        "ownerId", "createdAt", "updatedAt"
+        "hkdDivisor", "isArchived", "createdAt", "updatedAt"
       ]
     },
     "Player": {
       "title": "Season Player",
-      "description": "A player registered in a league season with an optional football team affiliation.",
+      "description": "A player registered in a league season.",
       "type": "object",
       "properties": {
         "seasonId": { "type": "string", "maxLength": 20 },
         "name": { "type": "string", "maxLength": 50 },
-        "team": { "type": "string", "maxLength": 50 },
         "active": { "type": "boolean" },
         "order": { "type": "number" },
-        "ownerId": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "description": "Firestore server timestamp" },
         "updatedAt": { "type": "string", "description": "Firestore server timestamp" }
       },
-      "required": ["seasonId", "name", "team", "active", "order", "ownerId", "createdAt", "updatedAt"]
+      "required": ["seasonId", "name", "active", "order", "createdAt", "updatedAt"]
     },
     "Round": {
       "title": "Mahjong Round",
-      "description": "A single 4-wind (東南西北) mahjong round with per-player fan totals.",
+      "description": "A single 4-wind mahjong round with per-player net fan and optional hand statistics.",
       "type": "object",
       "properties": {
         "seasonId": { "type": "string", "maxLength": 20 },
         "date": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
         "roundNumber": { "type": "number" },
-        "scores": { "type": "object", "description": "Map of playerName to numeric fan delta" },
+        "scores": { "type": "object", "description": "Map of playerName to numeric net fan delta" },
+        "handStats": {
+          "type": "object",
+          "description": "Optional map of playerName to { wins, selfDraw, dealIn, special } non-negative integer counts"
+        },
         "note": { "type": "string", "maxLength": 200 },
-        "createdBy": { "type": "string", "maxLength": 128 },
-        "createdByName": { "type": "string", "maxLength": 100 },
         "createdAt": { "type": "string", "description": "Firestore server timestamp" },
         "updatedAt": { "type": "string", "description": "Firestore server timestamp" }
       },
-      "required": ["seasonId", "date", "roundNumber", "scores", "note", "createdBy", "createdByName", "createdAt", "updatedAt"]
+      "required": ["seasonId", "date", "roundNumber", "scores", "handStats", "note", "createdAt", "updatedAt"]
     },
     "FanRule": {
       "title": "Mahjong Fan Reference Rule",
@@ -68,44 +76,31 @@
         "fan": { "type": "string", "maxLength": 20 },
         "unit": { "type": "string", "maxLength": 10 },
         "remarks": { "type": "string", "maxLength": 200 },
-        "ownerId": { "type": "string", "maxLength": 128 },
         "updatedAt": { "type": "string", "description": "Firestore server timestamp" }
       },
-      "required": ["order", "category", "name", "fan", "unit", "remarks", "ownerId", "updatedAt"]
-    },
-    "ClubInvite": {
-      "title": "Authorized Club Member Invite",
-      "description": "Whitelist entry granting a club member's verified Google email access to the league.",
-      "type": "object",
-      "properties": {
-        "email": { "type": "string", "maxLength": 320 },
-        "label": { "type": "string", "maxLength": 60 },
-        "ownerId": { "type": "string", "maxLength": 128 },
-        "createdAt": { "type": "string", "description": "Firestore server timestamp" }
-      },
-      "required": ["email", "label", "ownerId", "createdAt"]
+      "required": ["order", "category", "name", "fan", "unit", "remarks", "updatedAt"]
     }
   },
   "firestore": {
+    "/app_config/{configId}": {
+      "schema": "AppConfig",
+      "description": "Server-only league PIN hash and session signing configuration"
+    },
     "/seasons/{seasonId}": {
       "schema": "Season",
-      "description": "League season configurations (e.g., 2027, 2026)"
+      "description": "Server-managed league season configurations (2027, 2026)"
     },
     "/players/{playerId}": {
       "schema": "Player",
-      "description": "Registered players per season with team assignments"
+      "description": "Server-managed registered players per season"
     },
     "/rounds/{roundId}": {
       "schema": "Round",
-      "description": "Logged mahjong rounds with zero-sum fan records"
+      "description": "Server-managed mahjong rounds with zero-sum fan records and hand statistics"
     },
     "/fan_rules/{ruleId}": {
       "schema": "FanRule",
-      "description": "Reference mahjong fan scoring table (番表)"
-    },
-    "/club_invites/{emailId}": {
-      "schema": "ClubInvite",
-      "description": "Admin-managed allowlist of club member Google emails"
+      "description": "Server-managed reference mahjong fan scoring table"
     }
   }
 }

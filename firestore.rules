@@ -1,227 +1,44 @@
 rules_version = '2';
 
-// Assumed Data Model:
-// - seasons/{seasonId}: id (string <= 20), name (string <= 60), year (number 2020..2100),
-//   basePointsPerRound (number 0..100), attendanceThreshold (number 0.05..1), hkdDivisor (number 0.1..100),
-//   topZoneCount (number 1..20), relegationCount (number 0..10), isArchived (bool),
-//   ownerId (string <= 128, immutable), createdAt (timestamp, immutable), updatedAt (timestamp)
-// - players/{playerId}: seasonId (string <= 20, immutable), name (string <= 50), team (string <= 50),
-//   active (bool), order (number 0..10000), ownerId (string <= 128, immutable),
-//   createdAt (timestamp, immutable), updatedAt (timestamp)
-// - rounds/{roundId}: seasonId (string <= 20, immutable), date (string YYYY-MM-DD), roundNumber (number 1..100000),
-//   scores (map size 2..12), note (string <= 200), createdBy (string <= 128, immutable),
-//   createdByName (string <= 100), createdAt (timestamp, immutable), updatedAt (timestamp)
-// - fan_rules/{ruleId}: order (number 0..10000), category (string <= 40), name (string <= 60),
-//   fan (string <= 20), unit (string <= 10), remarks (string <= 200), ownerId (string <= 128, immutable),
-//   updatedAt (timestamp)
-// - club_invites/{emailId}: email (string <= 320, immutable, matches doc ID), label (string <= 60),
-//   ownerId (string <= 128, immutable), createdAt (timestamp, immutable)
+// Assumed Data Model (Server-Owned Collections accessed exclusively via server.js firebase-admin/firestore):
+// - app_config/{configId}: pinSalt (string <= 128), pinHash (string <= 256), sessionSecret (string <= 128),
+//   pinVersion (number), updatedAt (timestamp)
+// - seasons/{seasonId}: id (string <= 20), name (string <= 60), year (number), basePointsPerRound (number),
+//   attendanceThreshold (number), hkdDivisor (number), isArchived (bool), createdAt (timestamp), updatedAt (timestamp)
+// - players/{playerId}: seasonId (string <= 20), name (string <= 50), active (bool), order (number),
+//   createdAt (timestamp), updatedAt (timestamp)
+// - rounds/{roundId}: seasonId (string <= 20), date (string YYYY-MM-DD), roundNumber (number),
+//   scores (map), handStats (map), note (string <= 200), createdAt (timestamp), updatedAt (timestamp)
+// - fan_rules/{ruleId}: order (number), category (string <= 40), name (string <= 60),
+//   fan (string <= 20), unit (string <= 10), remarks (string <= 200), updatedAt (timestamp)
 //
 // Access Matrix:
-// - club_invites/{emailId}: get -> admin or invited user checking own lowercase verified email;
-//   list/create/update/delete -> admin only (zero PII exposure to non-admins)
-// - seasons/{seasonId}: get/list -> club member (admin or verified email in club_invites);
-//   create/update/delete -> admin only
-// - players/{playerId}: get/list -> club member; create -> club member (ownerId == auth.uid);
-//   update -> admin or creator (full) or club member (team & updatedAt only); delete -> admin or creator
-// - rounds/{roundId}: get/list -> club member; create -> club member (createdBy == auth.uid);
-//   update/delete -> admin or creator
-// - fan_rules/{ruleId}: get/list -> club member; create/update/delete -> admin only
+// - All collections (/app_config, /seasons, /players, /rounds, /fan_rules) are strictly server-owned
+//   and read/written only by the Cloud Run Express backend using firebase-admin/firestore after verifying
+//   the 4-digit PIN HttpOnly session cookie.
+// - Direct browser/client SDK access: DENIED (allow read, write: if false) across all paths to enforce
+//   zero client exposure, zero PII/PIN leakage, and zero unauthenticated reads or writes.
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    function isAdmin() {
-      return isAuthenticated()
-        && request.auth.token.email == 'okyterrance1@gmail.com'
-        && request.auth.token.email_verified == true;
-    }
-
-    function isClubMember() {
-      return isAdmin()
-        || (isAuthenticated()
-          && request.auth.token.email_verified == true
-          && request.auth.token.email is string
-          && exists(/databases/$(database)/documents/club_invites/$(request.auth.token.email.lower())));
-    }
-
-    function hasRequiredFields(data, fields) {
-      return data.keys().hasAll(fields);
-    }
-
-    function hasOnlyAllowedFields(data, fields) {
-      return data.keys().hasOnly(fields);
-    }
-
-    function areImmutableFieldsUnchanged(fields) {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
-    }
-
-    function isValidEmail(email) {
-      return email is string
-        && email.size() >= 5
-        && email.size() <= 320
-        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
-    }
-
-    function isValidSeason(data) {
-      return hasRequiredFields(data, [
-          'id', 'name', 'year', 'basePointsPerRound', 'attendanceThreshold',
-          'hkdDivisor', 'topZoneCount', 'relegationCount', 'isArchived',
-          'ownerId', 'createdAt', 'updatedAt'
-        ])
-        && hasOnlyAllowedFields(data, [
-          'id', 'name', 'year', 'basePointsPerRound', 'attendanceThreshold',
-          'hkdDivisor', 'topZoneCount', 'relegationCount', 'isArchived',
-          'ownerId', 'createdAt', 'updatedAt'
-        ])
-        && data.id is string && data.id.size() >= 1 && data.id.size() <= 20
-        && data.id.matches("^[0-9]{4}(-[a-z0-9]+)?$")
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
-        && data.year is number && data.year >= 2020 && data.year <= 2100
-        && data.basePointsPerRound is number && data.basePointsPerRound >= 0 && data.basePointsPerRound <= 100
-        && data.attendanceThreshold is number && data.attendanceThreshold >= 0.05 && data.attendanceThreshold <= 1
-        && data.hkdDivisor is number && data.hkdDivisor >= 0.1 && data.hkdDivisor <= 100
-        && data.topZoneCount is number && data.topZoneCount >= 1 && data.topZoneCount <= 20
-        && data.relegationCount is number && data.relegationCount >= 0 && data.relegationCount <= 10
-        && data.isArchived is bool
-        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidPlayer(data) {
-      return hasRequiredFields(data, [
-          'seasonId', 'name', 'team', 'active', 'order', 'ownerId', 'createdAt', 'updatedAt'
-        ])
-        && hasOnlyAllowedFields(data, [
-          'seasonId', 'name', 'team', 'active', 'order', 'ownerId', 'createdAt', 'updatedAt'
-        ])
-        && data.seasonId is string && data.seasonId.size() >= 1 && data.seasonId.size() <= 20
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50
-        && data.team is string && data.team.size() >= 1 && data.team.size() <= 50
-        && data.active is bool
-        && data.order is number && data.order >= 0 && data.order <= 10000
-        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidRound(data) {
-      return hasRequiredFields(data, [
-          'seasonId', 'date', 'roundNumber', 'scores', 'note',
-          'createdBy', 'createdByName', 'createdAt', 'updatedAt'
-        ])
-        && hasOnlyAllowedFields(data, [
-          'seasonId', 'date', 'roundNumber', 'scores', 'note',
-          'createdBy', 'createdByName', 'createdAt', 'updatedAt'
-        ])
-        && data.seasonId is string && data.seasonId.size() >= 1 && data.seasonId.size() <= 20
-        && data.date is string && data.date.size() == 10
-        && data.date.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-        && data.roundNumber is number && data.roundNumber >= 1 && data.roundNumber <= 100000
-        && data.scores is map && data.scores.size() >= 2 && data.scores.size() <= 12
-        && data.note is string && data.note.size() <= 200
-        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
-        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 100
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidFanRule(data) {
-      return hasRequiredFields(data, [
-          'order', 'category', 'name', 'fan', 'unit', 'remarks', 'ownerId', 'updatedAt'
-        ])
-        && hasOnlyAllowedFields(data, [
-          'order', 'category', 'name', 'fan', 'unit', 'remarks', 'ownerId', 'updatedAt'
-        ])
-        && data.order is number && data.order >= 0 && data.order <= 10000
-        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
-        && data.fan is string && data.fan.size() >= 1 && data.fan.size() <= 20
-        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 10
-        && data.remarks is string && data.remarks.size() <= 200
-        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidClubInvite(data) {
-      return hasRequiredFields(data, ['email', 'label', 'ownerId', 'createdAt'])
-        && hasOnlyAllowedFields(data, ['email', 'label', 'ownerId', 'createdAt'])
-        && isValidEmail(data.email)
-        && data.label is string && data.label.size() >= 1 && data.label.size() <= 60
-        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
-        && data.createdAt is timestamp;
-    }
-
-    match /club_invites/{emailId} {
-      allow get: if isAdmin()
-        || (isAuthenticated()
-          && request.auth.token.email_verified == true
-          && request.auth.token.email is string
-          && request.auth.token.email.lower() == emailId);
-      allow list: if isAdmin();
-      allow create: if isAdmin()
-        && request.resource.data.ownerId == request.auth.uid
-        && emailId == request.resource.data.email.lower()
-        && isValidClubInvite(request.resource.data);
-      allow update: if isAdmin()
-        && isValidClubInvite(request.resource.data)
-        && areImmutableFieldsUnchanged(['email', 'ownerId', 'createdAt']);
-      allow delete: if isAdmin();
+    match /app_config/{configId} {
+      allow read, write: if false;
     }
 
     match /seasons/{seasonId} {
-      allow get, list: if isClubMember();
-      allow create: if isAdmin()
-        && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.id == seasonId
-        && isValidSeason(request.resource.data);
-      allow update: if isAdmin()
-        && isValidSeason(request.resource.data)
-        && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']);
-      allow delete: if isAdmin();
+      allow read, write: if false;
     }
 
     match /players/{playerId} {
-      allow get, list: if isClubMember();
-      allow create: if isClubMember()
-        && request.resource.data.ownerId == request.auth.uid
-        && isValidPlayer(request.resource.data);
-      allow update: if isValidPlayer(request.resource.data)
-        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'seasonId'])
-        && (isAdmin()
-          || (isClubMember() && resource.data.ownerId == request.auth.uid)
-          || (isClubMember()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['team', 'updatedAt'])));
-      allow delete: if isAdmin()
-        || (isClubMember() && resource.data.ownerId == request.auth.uid);
+      allow read, write: if false;
     }
 
     match /rounds/{roundId} {
-      allow get, list: if isClubMember();
-      allow create: if isClubMember()
-        && request.resource.data.createdBy == request.auth.uid
-        && isValidRound(request.resource.data);
-      allow update: if isValidRound(request.resource.data)
-        && areImmutableFieldsUnchanged(['createdBy', 'createdAt', 'seasonId'])
-        && (isAdmin() || (isClubMember() && resource.data.createdBy == request.auth.uid));
-      allow delete: if isAdmin()
-        || (isClubMember() && resource.data.createdBy == request.auth.uid);
+      allow read, write: if false;
     }
 
     match /fan_rules/{ruleId} {
-      allow get, list: if isClubMember();
-      allow create: if isAdmin()
-        && request.resource.data.ownerId == request.auth.uid
-        && isValidFanRule(request.resource.data);
-      allow update: if isAdmin()
-        && isValidFanRule(request.resource.data)
-        && areImmutableFieldsUnchanged(['ownerId']);
-      allow delete: if isAdmin();
+      allow read, write: if false;
     }
 
     match /{document=**} {

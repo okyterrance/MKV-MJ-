@@ -1,44 +1,44 @@
 import * as XLSX from 'xlsx';
 
 /**
- * Enhanced Scheme B Scoring Formula (2027 摸文風聯定案):
- * - Attendance Base Points = games * basePointsPerRound (default 4)
+ * Standings Calculation (purely from fan & attendance; handStats do NOT affect score):
+ * - Attendance base = games * basePointsPerRound (default 4)
  * - Threshold T = attendanceThreshold (default 0.45)
- * - Positive total fan (fan >= 0):
- *     if att < T:  fanPts = (fan / 10) * (att / T)
- *     if att >= T: fanPts = (fan / 10) * (1 + (att - T))
- * - Negative total fan (fan < 0):
- *     if att > T:  fanPts = (fan / 10) * Math.max(0.5, 1 - (att - T))
- *     else:        fanPts = (fan / 10)
- * - Total Score = round(attendanceBase + fanPts, 2)
+ * - fan >= 0: fanPts = (fan / 10) * (att < T ? att / T : 1 + (att - T))
+ * - fan < 0:  fanPts = (fan / 10) * (att > T ? Math.max(0.5, 1 - (att - T)) : 1)
+ * - totalScore = round2(attendanceBase + fanPts)
  */
 export function computeStandings(players, rounds, seasonConfig) {
   const basePts = Number(seasonConfig?.basePointsPerRound ?? 4);
   const threshold = Number(seasonConfig?.attendanceThreshold ?? 0.45);
   const hkdDivisor = Number(seasonConfig?.hkdDivisor ?? 3);
-  const topZoneCount = Number(seasonConfig?.topZoneCount ?? 4);
-  const relegationCount = Number(seasonConfig?.relegationCount ?? 2);
 
   const totalRounds = rounds.length;
-
   const statsMap = new Map();
+
   for (const p of players) {
     statsMap.set(p.name, {
       id: p.id,
       name: p.name,
-      team: p.team || '待定',
       active: p.active !== false,
       order: p.order ?? 999,
       games: 0,
-      wins: 0,
+      roundWins: 0,
       fan: 0,
       maxWin: null,
       maxLose: null,
+      // Pure statistical hand counters (excluded from score calculation)
+      handWins: 0,
+      selfDraw: 0,
+      dealIn: 0,
+      special: 0,
     });
   }
 
   for (const r of rounds) {
     const scores = r.scores || {};
+    const handStats = r.handStats || {};
+
     for (const [playerName, rawVal] of Object.entries(scores)) {
       const val = Number(rawVal);
       if (Number.isNaN(val)) continue;
@@ -46,22 +46,33 @@ export function computeStandings(players, rounds, seasonConfig) {
         statsMap.set(playerName, {
           id: `legacy-${playerName}`,
           name: playerName,
-          team: '待定',
           active: true,
           order: 999,
           games: 0,
-          wins: 0,
+          roundWins: 0,
           fan: 0,
           maxWin: null,
           maxLose: null,
+          handWins: 0,
+          selfDraw: 0,
+          dealIn: 0,
+          special: 0,
         });
       }
       const st = statsMap.get(playerName);
       st.games += 1;
       st.fan += val;
-      if (val > 0) st.wins += 1;
+      if (val > 0) st.roundWins += 1;
       if (st.maxWin === null || val > st.maxWin) st.maxWin = val;
       if (st.maxLose === null || val < st.maxLose) st.maxLose = val;
+
+      const hs = handStats[playerName];
+      if (hs && typeof hs === 'object') {
+        st.handWins += Math.max(0, Number(hs.wins) || 0);
+        st.selfDraw += Math.max(0, Number(hs.selfDraw) || 0);
+        st.dealIn += Math.max(0, Number(hs.dealIn) || 0);
+        st.special += Math.max(0, Number(hs.special) || 0);
+      }
     }
   }
 
@@ -69,7 +80,7 @@ export function computeStandings(players, rounds, seasonConfig) {
     .filter((p) => p.active || p.games > 0)
     .map((p) => {
       const attendance = totalRounds > 0 ? p.games / totalRounds : 0;
-      const winRate = p.games > 0 ? p.wins / p.games : 0;
+      const winRate = p.games > 0 ? p.roundWins / p.games : 0;
       const avgFan = p.games > 0 ? p.fan / p.games : 0;
       const hkd = p.fan / hkdDivisor;
       const avgHkd = p.games > 0 ? hkd / p.games : 0;
@@ -95,16 +106,11 @@ export function computeStandings(players, rounds, seasonConfig) {
         winRate,
         avgFan: round2(avgFan),
         avgHkd: round2(avgHkd),
-        attendancePoints: round2(attendancePoints),
-        fanPoints: round2(fanPoints),
-        multiplier: round2(multiplier),
         totalScore,
         rank: 0,
-        zone: 'danger',
       };
     });
 
-  // Sort by Total Score desc, then Total Fan desc, then Games desc, then Order asc
   list.sort((a, b) => {
     if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
     if (b.fan !== a.fan) return b.fan - a.fan;
@@ -112,44 +118,30 @@ export function computeStandings(players, rounds, seasonConfig) {
     return a.order - b.order;
   });
 
-  const totalCount = list.length;
-  const effectiveTop = Math.min(topZoneCount, totalCount);
-  const effectiveRel = totalCount > effectiveTop ? Math.min(relegationCount, totalCount - effectiveTop) : 0;
-  const relStart = totalCount - effectiveRel + 1;
-
   list.forEach((item, idx) => {
-    const rank = idx + 1;
-    item.rank = rank;
-    if (rank <= effectiveTop) {
-      item.zone = 'top';
-    } else if (effectiveRel > 0 && rank >= relStart) {
-      item.zone = 'relegation';
-    } else {
-      item.zone = 'danger';
-    }
+    item.rank = idx + 1;
   });
 
-  const activePlayersWithGames = list.filter((x) => x.games > 0);
-  const meanAttendance =
-    list.length > 0 ? list.reduce((acc, x) => acc + x.attendance, 0) / list.length : 0;
   const bestSingleRound = list.reduce(
-    (best, p) => (p.maxWin !== null && (best === null || p.maxWin > best.val) ? { name: p.name, val: p.maxWin } : best),
+    (best, p) =>
+      p.maxWin !== null && (best === null || p.maxWin > best.val)
+        ? { name: p.name, val: p.maxWin }
+        : best,
     null
   );
 
+  const maxHandWins = Math.max(0, ...list.map((p) => p.handWins));
+  const maxSelfDraw = Math.max(0, ...list.map((p) => p.selfDraw));
+  const maxDealIn = Math.max(0, ...list.map((p) => p.dealIn));
+  const maxSpecial = Math.max(0, ...list.map((p) => p.special));
+
   return {
     totalRounds,
-    meanAttendance,
     activeCount: list.length,
-    playedCount: activePlayersWithGames.length,
     leader: list.length > 0 && totalRounds > 0 ? list[0] : null,
     bestSingleRound,
     standings: list,
-    zones: {
-      top: list.filter((x) => x.zone === 'top'),
-      danger: list.filter((x) => x.zone === 'danger'),
-      relegation: list.filter((x) => x.zone === 'relegation'),
-    },
+    handStatLeaders: { maxHandWins, maxSelfDraw, maxDealIn, maxSpecial },
   };
 }
 
@@ -173,17 +165,13 @@ export function exportSeasonExcel(seasonConfig, standingsResult, rounds, fanRule
 
   // Sheet 1: Summary
   const summaryRows = [
-    ['摸文風聯', `${seasonConfig.year} 賽季結算`, `每圈底分 +${seasonConfig.basePointsPerRound}`, `達標門檻 ${Math.round(seasonConfig.attendanceThreshold * 100)}%`],
+    ['MK Village', `${seasonConfig.year}`, `每圈 +${seasonConfig.basePointsPerRound} 分`, `門檻 ${Math.round(seasonConfig.attendanceThreshold * 100)}%`],
     [],
-    ['排名', '分區', '玩家', '球隊', '總分', '出勤底分', '番數分', '總番數', '金額 (HKD)', '出賽次數', '出賽率', '勝率', '場均番數', '場均獲利', 'Max Win', 'Max Lose'],
+    ['排名', '玩家', '總分', '總番數', 'HKD', '出賽次數', '出賽率', '勝率', '場均番數', '場均 HKD', 'Max Win', 'Max Lose', '食糊', '自摸', '出衝', '特別賞罰'],
     ...standingsResult.standings.map((p) => [
       p.rank,
-      p.zone === 'top' ? '頂尖聯賽區' : p.zone === 'danger' ? '危險區' : '準備降班區',
       p.name,
-      p.team,
       p.totalScore,
-      p.attendancePoints,
-      p.fanPoints,
       p.fan,
       p.hkd,
       p.games,
@@ -193,31 +181,35 @@ export function exportSeasonExcel(seasonConfig, standingsResult, rounds, fanRule
       p.avgHkd,
       p.maxWin ?? '-',
       p.maxLose ?? '-',
+      p.handWins,
+      p.selfDraw,
+      p.dealIn,
+      p.special,
     ]),
   ];
-  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
-  XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), 'Summary');
 
   // Sheet 2: Detail
   const sortedRounds = [...rounds].sort((a, b) => (a.roundNumber || 0) - (b.roundNumber || 0));
   const detailRows = [
-    ['Date', ...names, 'Check Sum', 'Note'],
+    ['Date', ...names, 'Check', '牌局統計', 'Note'],
     ...sortedRounds.map((r) => {
       const vals = names.map((n) => (r.scores && r.scores[n] !== undefined ? r.scores[n] : ''));
       const sum = Object.values(r.scores || {}).reduce((acc, v) => acc + (Number(v) || 0), 0);
-      return [r.date, ...vals, round2(sum), r.note || ''];
+      const hsSummary = Object.entries(r.handStats || {})
+        .map(([n, s]) => `${n}(糊${s.wins || 0}/摸${s.selfDraw || 0}/衝${s.dealIn || 0}/賞罰${s.special || 0})`)
+        .join('; ');
+      return [r.date, ...vals, round2(sum), hsSummary, r.note || ''];
     }),
   ];
-  const wsDetail = XLSX.utils.aoa_to_sheet(detailRows);
-  XLSX.utils.book_append_sheet(wb, wsDetail, 'Detail');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detailRows), 'Detail');
 
   // Sheet 3: 番表
   const fanRows = [
     ['類型', '項目', '番數', '單位', '備註'],
     ...fanRules.map((f) => [f.category, f.name, f.fan, f.unit, f.remarks || '']),
   ];
-  const wsFan = XLSX.utils.aoa_to_sheet(fanRows);
-  XLSX.utils.book_append_sheet(wb, wsFan, '番表');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(fanRows), '番表');
 
-  XLSX.writeFile(wb, `MKV_MJ_${seasonConfig.year}.xlsx`);
+  XLSX.writeFile(wb, `MK_Village_${seasonConfig.year}.xlsx`);
 }
