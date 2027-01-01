@@ -1,0 +1,2487 @@
+{
+  "fanTable": [
+    {
+      "id": "fan-001",
+      "order": 1,
+      "category": "即pay類",
+      "name": "暗槓",
+      "fan": "1",
+      "unit": "底",
+      "remarks": ""
+    },
+    {
+      "id": "fan-002",
+      "order": 2,
+      "category": "即pay類",
+      "name": "追4",
+      "fan": "2",
+      "unit": "底",
+      "remarks": ""
+    },
+    {
+      "id": "fan-003",
+      "order": 3,
+      "category": "即pay類",
+      "name": "一台草",
+      "fan": "1",
+      "unit": "底",
+      "remarks": ""
+    },
+    {
+      "id": "fan-004",
+      "order": 4,
+      "category": "即pay類",
+      "name": "一台花",
+      "fan": "2",
+      "unit": "底",
+      "remarks": ""
+    },
+    {
+      "id": "fan-005",
+      "order": 5,
+      "category": "即pay類",
+      "name": "一二三/四五六 骰仔",
+      "fan": "1",
+      "unit": "底",
+      "remarks": "每家賠1底"
+    },
+    {
+      "id": "fan-006",
+      "order": 6,
+      "category": "即pay類",
+      "name": "圍骰",
+      "fan": "1",
+      "unit": "底",
+      "remarks": "收每家1底"
+    },
+    {
+      "id": "fan-007",
+      "order": 7,
+      "category": "即pay類",
+      "name": "一個人打四一隻一樣",
+      "fan": "1",
+      "unit": "底",
+      "remarks": "收每家1底"
+    },
+    {
+      "id": "fan-008",
+      "order": 8,
+      "category": "聽牌類",
+      "name": "叮",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-009",
+      "order": 9,
+      "category": "聽牌類",
+      "name": "即食",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-010",
+      "order": 10,
+      "category": "聽牌類",
+      "name": "門清叮",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-011",
+      "order": 11,
+      "category": "聽牌類",
+      "name": "天叮",
+      "fan": "50",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-012",
+      "order": 12,
+      "category": "聽牌類",
+      "name": "地叮",
+      "fan": "30",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-013",
+      "order": 13,
+      "category": "門齊類",
+      "name": "五門齊",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-014",
+      "order": 14,
+      "category": "門齊類",
+      "name": "七門齊",
+      "fan": "25",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-015",
+      "order": 15,
+      "category": "門齊類",
+      "name": "缺一門",
+      "fan": "10",
+      "unit": "番",
+      "remarks": "不計無字"
+    },
+    {
+      "id": "fan-016",
+      "order": 16,
+      "category": "門齊類",
+      "name": "門前清",
+      "fan": "5",
+      "unit": "番",
+      "remarks": "暗槓有門清，明槓沒有"
+    },
+    {
+      "id": "fan-017",
+      "order": 17,
+      "category": "牌型類",
+      "name": "天糊",
+      "fan": "160",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-018",
+      "order": 18,
+      "category": "牌型類",
+      "name": "地糊",
+      "fan": "120",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-019",
+      "order": 19,
+      "category": "牌型類",
+      "name": "人糊",
+      "fan": "100",
+      "unit": "番",
+      "remarks": "莊打第二隻前食，有上/碰即斷"
+    },
+    {
+      "id": "fan-020",
+      "order": 20,
+      "category": "牌型類",
+      "name": "平糊",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-021",
+      "order": 21,
+      "category": "牌型類",
+      "name": "詐糊",
+      "fan": "20",
+      "unit": "底",
+      "remarks": "每家賠20底+ 叫糊 除了斷橋同時掂到出邊的牌"
+    },
+    {
+      "id": "fan-022",
+      "order": 22,
+      "category": "牌型類",
+      "name": "雞糊",
+      "fan": "30",
+      "unit": "番",
+      "remarks": "計花/摸/不計叮（正花冇雞）"
+    },
+    {
+      "id": "fan-023",
+      "order": 23,
+      "category": "牌型類",
+      "name": "鴨糊",
+      "fan": "15",
+      "unit": "番",
+      "remarks": "計花/摸/不計叮"
+    },
+    {
+      "id": "fan-024",
+      "order": 24,
+      "category": "牌型類",
+      "name": "全求人",
+      "fan": "30",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-025",
+      "order": 25,
+      "category": "牌型類",
+      "name": "半求人",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-026",
+      "order": 26,
+      "category": "牌型類",
+      "name": "無字花大平糊",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-027",
+      "order": 27,
+      "category": "牌型類",
+      "name": "混一色",
+      "fan": "40",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-028",
+      "order": 28,
+      "category": "牌型類",
+      "name": "清一色",
+      "fan": "90",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-029",
+      "order": 29,
+      "category": "牌型類",
+      "name": "對對糊",
+      "fan": "40",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-030",
+      "order": 30,
+      "category": "牌型類",
+      "name": "十三幺",
+      "fan": "130",
+      "unit": "番",
+      "remarks": "叫13飛 160番"
+    },
+    {
+      "id": "fan-031",
+      "order": 31,
+      "category": "牌型類",
+      "name": "十六不搭",
+      "fan": "60",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-032",
+      "order": 32,
+      "category": "牌型類",
+      "name": "純正十六不搭",
+      "fan": "100",
+      "unit": "番",
+      "remarks": "一四七+二五八+三六九"
+    },
+    {
+      "id": "fan-033",
+      "order": 33,
+      "category": "牌型類",
+      "name": "嚦咕",
+      "fan": "50",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-034",
+      "order": 34,
+      "category": "牌型類",
+      "name": "八飛嚦咕",
+      "fan": "60",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-035",
+      "order": 35,
+      "category": "牌型類",
+      "name": "混老頭",
+      "fan": "80",
+      "unit": "番",
+      "remarks": "混老頭對對糊 120 有混老頭嚦咕"
+    },
+    {
+      "id": "fan-036",
+      "order": 36,
+      "category": "牌型類",
+      "name": "清老頭",
+      "fan": "200",
+      "unit": "番",
+      "remarks": "不復計"
+    },
+    {
+      "id": "fan-037",
+      "order": 37,
+      "category": "牌型類",
+      "name": "坎坎糊",
+      "fan": "160",
+      "unit": "番",
+      "remarks": "一定要自摸，單騎計5暗刻（暗槓計，明槓不計）"
+    },
+    {
+      "id": "fan-038",
+      "order": 38,
+      "category": "牌型類",
+      "name": "字一色",
+      "fan": "160",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-039",
+      "order": 39,
+      "category": "牌型類",
+      "name": "全將眼",
+      "fan": "120",
+      "unit": "番",
+      "remarks": "只限嚦咕先可以食，八飛+20番"
+    },
+    {
+      "id": "fan-040",
+      "order": 40,
+      "category": "牌型類",
+      "name": "滿庭芳",
+      "fan": "200",
+      "unit": "番",
+      "remarks": "不復計般高/相逢 復計全帶幺>5<5"
+    },
+    {
+      "id": "fan-041",
+      "order": 41,
+      "category": "子內類",
+      "name": "四子內",
+      "fan": "50",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-042",
+      "order": 42,
+      "category": "子內類",
+      "name": "七子內",
+      "fan": "30",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-043",
+      "order": 43,
+      "category": "子內類",
+      "name": "十子內",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-044",
+      "order": 44,
+      "category": "雙逢/樓梯/般高類",
+      "name": "相逢",
+      "fan": "3",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-045",
+      "order": 45,
+      "category": "雙逢/樓梯/般高類",
+      "name": "明 三相逢",
+      "fan": "10",
+      "unit": "番",
+      "remarks": "必定3色"
+    },
+    {
+      "id": "fan-046",
+      "order": 46,
+      "category": "雙逢/樓梯/般高類",
+      "name": "暗 三相逢",
+      "fan": "20",
+      "unit": "番",
+      "remarks": "必定3色"
+    },
+    {
+      "id": "fan-047",
+      "order": 47,
+      "category": "雙逢/樓梯/般高類",
+      "name": "明 四同順",
+      "fan": "30",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-048",
+      "order": 48,
+      "category": "雙逢/樓梯/般高類",
+      "name": "暗 四同順",
+      "fan": "40",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-049",
+      "order": 49,
+      "category": "雙逢/樓梯/般高類",
+      "name": "明 五同順",
+      "fan": "60",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-050",
+      "order": 50,
+      "category": "雙逢/樓梯/般高類",
+      "name": "暗 五同順",
+      "fan": "80",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-051",
+      "order": 51,
+      "category": "雙逢/樓梯/般高類",
+      "name": "全相逢",
+      "fan": "30",
+      "unit": "番",
+      "remarks": "不用3色"
+    },
+    {
+      "id": "fan-052",
+      "order": 52,
+      "category": "雙逢/樓梯/般高類",
+      "name": "明般高",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-053",
+      "order": 53,
+      "category": "雙逢/樓梯/般高類",
+      "name": "暗般高",
+      "fan": "10",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-054",
+      "order": 54,
+      "category": "雙逢/樓梯/般高類",
+      "name": "明三般高",
+      "fan": "20",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-055",
+      "order": 55,
+      "category": "雙逢/樓梯/般高類",
+      "name": "暗三般高",
+      "fan": "30",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-056",
+      "order": 56,
+      "category": "雙逢/樓梯/般高類",
+      "name": "明四般高",
+      "fan": "40",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-057",
+      "order": 57,
+      "category": "雙逢/樓梯/般高類",
+      "name": "暗四般高",
+      "fan": "80",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-058",
+      "order": 58,
+      "category": "雙逢/樓梯/般高類",
+      "name": "明 雜梯",
+      "fan": "8",
+      "unit": "番",
+      "remarks": "必定3色"
+    },
+    {
+      "id": "fan-059",
+      "order": 59,
+      "category": "雙逢/樓梯/般高類",
+      "name": "暗 雜梯",
+      "fan": "15",
+      "unit": "番",
+      "remarks": "必定3色"
+    },
+    {
+      "id": "fan-060",
+      "order": 60,
+      "category": "雙逢/樓梯/般高類",
+      "name": "明 清梯",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-061",
+      "order": 61,
+      "category": "雙逢/樓梯/般高類",
+      "name": "暗 清梯",
+      "fan": "30",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-062",
+      "order": 62,
+      "category": "雙逢/樓梯/般高類",
+      "name": "明 全雜樓梯",
+      "fan": "60",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-063",
+      "order": 63,
+      "category": "雙逢/樓梯/般高類",
+      "name": "暗 全雜樓梯",
+      "fan": "80",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-064",
+      "order": 64,
+      "category": "雙逢/樓梯/般高類",
+      "name": "明 全清樓梯",
+      "fan": "80",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-065",
+      "order": 65,
+      "category": "雙逢/樓梯/般高類",
+      "name": "暗 全清樓梯",
+      "fan": "100",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-066",
+      "order": 66,
+      "category": "兄弟（同刻）",
+      "name": "兩兄弟",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-067",
+      "order": 67,
+      "category": "兄弟（同刻）",
+      "name": "小三兄弟",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-068",
+      "order": 68,
+      "category": "兄弟（同刻）",
+      "name": "大三兄弟",
+      "fan": "30",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-069",
+      "order": 69,
+      "category": "姊妹（連刻）",
+      "name": "兩姊妹",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-070",
+      "order": 70,
+      "category": "姊妹（連刻）",
+      "name": "小三姊妹",
+      "fan": "10",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-071",
+      "order": 71,
+      "category": "姊妹（連刻）",
+      "name": "大三姊妹",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-072",
+      "order": 72,
+      "category": "姊妹（連刻）",
+      "name": "小四姊妹",
+      "fan": "30",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-073",
+      "order": 73,
+      "category": "姊妹（連刻）",
+      "name": "大四姊妹",
+      "fan": "40",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-074",
+      "order": 74,
+      "category": "姊妹（連刻）",
+      "name": "小五姊妹",
+      "fan": "60",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-075",
+      "order": 75,
+      "category": "姊妹（連刻）",
+      "name": "大五姊妹",
+      "fan": "80",
+      "unit": "番",
+      "remarks": "不計對對糊"
+    },
+    {
+      "id": "fan-076",
+      "order": 76,
+      "category": "姊妹（連刻）",
+      "name": "六姊妹",
+      "fan": "180",
+      "unit": "番",
+      "remarks": "不計對對糊/清一色"
+    },
+    {
+      "id": "fan-077",
+      "order": 77,
+      "category": "姊妹（連刻）",
+      "name": "全姊妹",
+      "fan": "40",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-078",
+      "order": 78,
+      "category": "暗刻類",
+      "name": "兩暗刻",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-079",
+      "order": 79,
+      "category": "暗刻類",
+      "name": "三暗刻",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-080",
+      "order": 80,
+      "category": "暗刻類",
+      "name": "四暗刻",
+      "fan": "30",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-081",
+      "order": 81,
+      "category": "暗刻類",
+      "name": "五暗刻",
+      "fan": "100",
+      "unit": "番",
+      "remarks": "不計對對糊"
+    },
+    {
+      "id": "fan-082",
+      "order": 82,
+      "category": "花糊類",
+      "name": "七搶一",
+      "fan": "6",
+      "unit": "底",
+      "remarks": "計特別賞罰"
+    },
+    {
+      "id": "fan-083",
+      "order": 83,
+      "category": "花糊類",
+      "name": "一搶七",
+      "fan": "6",
+      "unit": "底",
+      "remarks": "計特別賞罰"
+    },
+    {
+      "id": "fan-084",
+      "order": 84,
+      "category": "花糊類",
+      "name": "八仙過海",
+      "fan": "20",
+      "unit": "底",
+      "remarks": ""
+    },
+    {
+      "id": "fan-085",
+      "order": 85,
+      "category": "三元牌/風牌類",
+      "name": "小三風",
+      "fan": "20",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-086",
+      "order": 86,
+      "category": "三元牌/風牌類",
+      "name": "大三風",
+      "fan": "40",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-087",
+      "order": 87,
+      "category": "三元牌/風牌類",
+      "name": "小四喜",
+      "fan": "80",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-088",
+      "order": 88,
+      "category": "三元牌/風牌類",
+      "name": "大四喜",
+      "fan": "160",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-089",
+      "order": 89,
+      "category": "三元牌/風牌類",
+      "name": "小三元",
+      "fan": "40",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-090",
+      "order": 90,
+      "category": "三元牌/風牌類",
+      "name": "大三元",
+      "fan": "80",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-091",
+      "order": 91,
+      "category": "龍/老少類",
+      "name": "明 雜龍",
+      "fan": "8",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-092",
+      "order": 92,
+      "category": "龍/老少類",
+      "name": "暗 雜龍",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-093",
+      "order": 93,
+      "category": "龍/老少類",
+      "name": "明 清龍",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-094",
+      "order": 94,
+      "category": "龍/老少類",
+      "name": "暗 清龍",
+      "fan": "30",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-095",
+      "order": 95,
+      "category": "龍/老少類",
+      "name": "上 老少",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-096",
+      "order": 96,
+      "category": "龍/老少類",
+      "name": "碰 老少",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-097",
+      "order": 97,
+      "category": "雜項",
+      "name": "自摸",
+      "fan": "1",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-098",
+      "order": 98,
+      "category": "雜項",
+      "name": "對碰",
+      "fan": "2",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-099",
+      "order": 99,
+      "category": "雜項",
+      "name": "明槓",
+      "fan": "1",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-100",
+      "order": 100,
+      "category": "雜項",
+      "name": "暗槓",
+      "fan": "2",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-101",
+      "order": 101,
+      "category": "雜項",
+      "name": "花摸",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-102",
+      "order": 102,
+      "category": "雜項",
+      "name": "槓摸",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-103",
+      "order": 103,
+      "category": "雜項",
+      "name": "門摸",
+      "fan": "8",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-104",
+      "order": 104,
+      "category": "雜項",
+      "name": "爛花",
+      "fan": "1",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-105",
+      "order": 105,
+      "category": "雜項",
+      "name": "正花",
+      "fan": "2",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-106",
+      "order": 106,
+      "category": "雜項",
+      "name": "爛字",
+      "fan": "1",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-107",
+      "order": 107,
+      "category": "雜項",
+      "name": "正字",
+      "fan": "2",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-108",
+      "order": 108,
+      "category": "雜項",
+      "name": "真獨",
+      "fan": "2",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-109",
+      "order": 109,
+      "category": "雜項",
+      "name": "假獨",
+      "fan": "1",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-110",
+      "order": 110,
+      "category": "雜項",
+      "name": "槍槓",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-111",
+      "order": 111,
+      "category": "雜項",
+      "name": "將眼",
+      "fan": "2",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-112",
+      "order": 112,
+      "category": "雜項",
+      "name": "斷幺",
+      "fan": "10",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-113",
+      "order": 113,
+      "category": "雜項",
+      "name": "缺五",
+      "fan": "10",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-114",
+      "order": 114,
+      "category": "雜項",
+      "name": "大於5/小於5",
+      "fan": "50",
+      "unit": "番",
+      "remarks": "不可有番字"
+    },
+    {
+      "id": "fan-115",
+      "order": 115,
+      "category": "雜項",
+      "name": "無字",
+      "fan": "1",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-116",
+      "order": 116,
+      "category": "雜項",
+      "name": "無花",
+      "fan": "1",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-117",
+      "order": 117,
+      "category": "雜項",
+      "name": "無字花",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-118",
+      "order": 118,
+      "category": "雜項",
+      "name": "雙響",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-119",
+      "order": 119,
+      "category": "雜項",
+      "name": "三響",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-120",
+      "order": 120,
+      "category": "雜項",
+      "name": "五槓子",
+      "fan": "160",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-121",
+      "order": 121,
+      "category": "雜項",
+      "name": "混帶幺",
+      "fan": "40",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-122",
+      "order": 122,
+      "category": "雜項",
+      "name": "全帶幺",
+      "fan": "80",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-123",
+      "order": 123,
+      "category": "雜項",
+      "name": "混帶(數字)",
+      "fan": "30/20/20",
+      "unit": "番",
+      "remarks": "混1/2/3或7/8/9復計混帶幺"
+    },
+    {
+      "id": "fan-124",
+      "order": 124,
+      "category": "雜項",
+      "name": "全帶(數字)",
+      "fan": "90",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-125",
+      "order": 125,
+      "category": "雜項",
+      "name": "海底撈月",
+      "fan": "20",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-126",
+      "order": 126,
+      "category": "雜項",
+      "name": "河底撈月",
+      "fan": "15",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-127",
+      "order": 127,
+      "category": "歸類",
+      "name": "明 四歸一",
+      "fan": "5",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-128",
+      "order": 128,
+      "category": "歸類",
+      "name": "暗 四歸一",
+      "fan": "10",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-129",
+      "order": 129,
+      "category": "歸類",
+      "name": "明 四歸二",
+      "fan": "10",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-130",
+      "order": 130,
+      "category": "歸類",
+      "name": "暗 四歸二",
+      "fan": "20",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-131",
+      "order": 131,
+      "category": "歸類",
+      "name": "明 四歸四",
+      "fan": "30",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-132",
+      "order": 132,
+      "category": "歸類",
+      "name": "暗 四歸四",
+      "fan": "60",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-133",
+      "order": 133,
+      "category": "歸類",
+      "name": "明 八歸二",
+      "fan": "20",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-134",
+      "order": 134,
+      "category": "歸類",
+      "name": "暗 八歸二",
+      "fan": "40",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-135",
+      "order": 135,
+      "category": "歸類",
+      "name": "明 十二歸三",
+      "fan": "40",
+      "unit": "番",
+      "remarks": ""
+    },
+    {
+      "id": "fan-136",
+      "order": 136,
+      "category": "歸類",
+      "name": "暗 十二歸三",
+      "fan": "80",
+      "unit": "番",
+      "remarks": ""
+    }
+  ],
+  "availableTeams": [
+    "曼聯",
+    "曼城",
+    "切爾西",
+    "兵工廠",
+    "利物浦",
+    "熱刺",
+    "紐卡索",
+    "阿斯頓維拉",
+    "里茲聯",
+    "諾丁漢森林",
+    "艾佛頓",
+    "西漢姆聯",
+    "布萊頓",
+    "富勒姆",
+    "桑德蘭",
+    "狼隊",
+    "伯恩利",
+    "伯恩茅斯",
+    "布蘭特福德",
+    "水晶宮",
+    "巴塞隆納",
+    "皇家馬德里",
+    "馬德里競技",
+    "畢爾包",
+    "比利亞雷阿爾",
+    "貝提斯",
+    "塞爾塔",
+    "巴列卡諾",
+    "奧薩蘇納",
+    "馬約卡",
+    "皇家社會",
+    "瓦倫西亞",
+    "赫塔費",
+    "西班牙人",
+    "阿拉維斯",
+    "GYM撚",
+    "塞維亞",
+    "萊萬特",
+    "埃爾切",
+    "傑志體育會",
+    "籃波撚",
+    "巴黎聖日耳門",
+    "多蒙特足球俱樂部",
+    "拜仁慕尼黑"
+  ],
+  "playerTeams": {
+    "Bao": "巴塞隆納",
+    "Terrance": "兵工廠",
+    "John Choi": "皇家馬德里",
+    "Him": "利物浦",
+    "Harry": "巴黎聖日耳門",
+    "Bosley": "曼城",
+    "Jason(BU)": "不入流",
+    "Jo9": "曼聯",
+    "Jo9 frd": "不入流",
+    "Joe": "馬德里競技",
+    "Aijai": "狼隊",
+    "Kwan": "熱刺",
+    "Mo": "阿斯頓維拉"
+  },
+  "players2026": [
+    "Bao",
+    "Kwan",
+    "Terrance",
+    "John Choi",
+    "Him",
+    "Joe",
+    "Aijai",
+    "Harry",
+    "Bosley",
+    "Jo9"
+  ],
+  "rounds2026": [
+    {
+      "roundIndex": 1,
+      "date": "2026-01-01",
+      "scores": {
+        "Bao": 149.0,
+        "Kwan": -83.0,
+        "Terrance": 1.0,
+        "Harry": -67.0
+      }
+    },
+    {
+      "roundIndex": 2,
+      "date": "2026-01-01",
+      "scores": {
+        "Bao": 31.0,
+        "Kwan": 1000.0,
+        "Aijai": -1828.0,
+        "Harry": 797.0
+      }
+    },
+    {
+      "roundIndex": 3,
+      "date": "2026-01-01",
+      "scores": {
+        "Bao": 295.0,
+        "Kwan": -79.0,
+        "Terrance": -30.0,
+        "Harry": -186.0
+      }
+    },
+    {
+      "roundIndex": 4,
+      "date": "2026-01-01",
+      "scores": {
+        "Bao": 154.0,
+        "Kwan": -268.0,
+        "Terrance": -140.0,
+        "Harry": 254.0
+      }
+    },
+    {
+      "roundIndex": 5,
+      "date": "2026-01-05",
+      "scores": {
+        "Bao": -583.0,
+        "Kwan": -522.0,
+        "Terrance": 360.0,
+        "John Choi": 745.0
+      }
+    },
+    {
+      "roundIndex": 6,
+      "date": "2026-02-01",
+      "scores": {
+        "Bao": 110.0,
+        "Kwan": 125.0,
+        "Him": -143.0,
+        "Harry": -92.0
+      }
+    },
+    {
+      "roundIndex": 7,
+      "date": "2026-02-06",
+      "scores": {
+        "Bao": 354.0,
+        "Kwan": -73.0,
+        "John Choi": 318.0,
+        "Joe": -599.0
+      }
+    },
+    {
+      "roundIndex": 8,
+      "date": "2026-02-11",
+      "scores": {
+        "Bao": 313.0,
+        "Kwan": -1111.0,
+        "John Choi": 261.0,
+        "Bosley": 537.0
+      }
+    },
+    {
+      "roundIndex": 9,
+      "date": "2026-02-12",
+      "scores": {
+        "Kwan": 32.0,
+        "Terrance": -558.0,
+        "Him": 843.0,
+        "Joe": -317.0
+      }
+    },
+    {
+      "roundIndex": 10,
+      "date": "2026-02-13",
+      "scores": {
+        "Bao": 92.0,
+        "Kwan": 164.0,
+        "Terrance": -347.0,
+        "Him": -1.0,
+        "Joe": 92.0
+      }
+    },
+    {
+      "roundIndex": 11,
+      "date": "2026-02-14",
+      "scores": {
+        "Bao": -265.0,
+        "Kwan": -875.0,
+        "Terrance": 2591.0,
+        "Him": -1186.0,
+        "Joe": -265.0
+      }
+    },
+    {
+      "roundIndex": 12,
+      "date": "2026-02-15",
+      "scores": {
+        "Bao": -794.0,
+        "Kwan": 723.0,
+        "Terrance": 63.0,
+        "John Choi": 8.0
+      }
+    },
+    {
+      "roundIndex": 13,
+      "date": "2026-02-16",
+      "scores": {
+        "Bao": 614.0,
+        "Kwan": -105.0,
+        "Him": -27.0,
+        "Joe": -482.0
+      }
+    },
+    {
+      "roundIndex": 14,
+      "date": "2026-02-18",
+      "scores": {
+        "Bao": 112.0,
+        "John Choi": 72.0,
+        "Him": -101.0,
+        "Joe": -83.0
+      }
+    },
+    {
+      "roundIndex": 15,
+      "date": "2026-02-19",
+      "scores": {
+        "Bao": -537.0,
+        "Kwan": -182.0,
+        "Terrance": -1014.0,
+        "Jo9": 1733.0
+      }
+    },
+    {
+      "roundIndex": 16,
+      "date": "2026-03-21",
+      "scores": {
+        "Kwan": 121.0,
+        "Terrance": 441.0,
+        "Bosley": -150.0,
+        "Jo9": -412.0
+      }
+    },
+    {
+      "roundIndex": 17,
+      "date": "2026-03-27",
+      "scores": {
+        "Bao": -45.0,
+        "Kwan": -354.0,
+        "Terrance": 2.0,
+        "Harry": 397.0
+      }
+    },
+    {
+      "roundIndex": 18,
+      "date": "2026-03-28",
+      "scores": {
+        "Bao": 339.0,
+        "John Choi": -86.0,
+        "Him": -87.0,
+        "Joe": -166.0
+      }
+    },
+    {
+      "roundIndex": 19,
+      "date": "2026-04-02",
+      "scores": {
+        "Bao": 239.0,
+        "Kwan": -310.0,
+        "Terrance": -155.0,
+        "Him": 226.0
+      }
+    },
+    {
+      "roundIndex": 20,
+      "date": "2026-04-02",
+      "scores": {
+        "Bao": 368.0,
+        "Kwan": -507.0,
+        "Terrance": 198.0,
+        "Him": -59.0
+      }
+    },
+    {
+      "roundIndex": 21,
+      "date": "2026-04-03",
+      "scores": {
+        "Bao": 24.0,
+        "Kwan": -28.0,
+        "Terrance": 25.0,
+        "Him": 13.0,
+        "Harry": -34.0
+      }
+    },
+    {
+      "roundIndex": 22,
+      "date": "2026-04-03",
+      "scores": {
+        "Kwan": 470.0,
+        "Terrance": -39.0,
+        "Him": 51.0,
+        "Harry": -482.0
+      }
+    },
+    {
+      "roundIndex": 23,
+      "date": "2026-04-03",
+      "scores": {
+        "Bao": 864.0,
+        "Kwan": -202.0,
+        "Terrance": -50.0,
+        "Him": -612.0
+      }
+    },
+    {
+      "roundIndex": 24,
+      "date": "2026-04-06",
+      "scores": {
+        "Kwan": -564.0,
+        "John Choi": 1620.0,
+        "Him": -309.0,
+        "Harry": -747.0
+      }
+    },
+    {
+      "roundIndex": 25,
+      "date": "2026-04-06",
+      "scores": {
+        "Kwan": 0.0,
+        "John Choi": 0.0,
+        "Him": 0.0,
+        "Harry": 0.0
+      }
+    },
+    {
+      "roundIndex": 26,
+      "date": "2026-04-07",
+      "scores": {
+        "Kwan": -111.0,
+        "Terrance": -21.0,
+        "Him": -116.0,
+        "Jo9": 248.0
+      }
+    },
+    {
+      "roundIndex": 27,
+      "date": "2026-04-07",
+      "scores": {
+        "Kwan": 324.0,
+        "Terrance": -656.0,
+        "Him": -327.0,
+        "Jo9": 659.0
+      }
+    },
+    {
+      "roundIndex": 28,
+      "date": "2026-04-07",
+      "scores": {
+        "Kwan": -391.0,
+        "Terrance": 20.0,
+        "Him": 423.0,
+        "Jo9": -52.0
+      }
+    },
+    {
+      "roundIndex": 29,
+      "date": "2026-04-11",
+      "scores": {
+        "Bao": -441.0,
+        "Kwan": 633.0,
+        "Him": 328.0,
+        "Jo9": -520.0
+      }
+    },
+    {
+      "roundIndex": 30,
+      "date": "2026-04-11",
+      "scores": {
+        "Bao": 248.0,
+        "Kwan": 790.0,
+        "Him": -1145.0,
+        "Jo9": 107.0
+      }
+    },
+    {
+      "roundIndex": 31,
+      "date": "2026-04-11",
+      "scores": {
+        "Bao": -77.0,
+        "Kwan": 624.0,
+        "Him": -574.0,
+        "Jo9": 27.0
+      }
+    },
+    {
+      "roundIndex": 32,
+      "date": "2026-04-11",
+      "scores": {
+        "John Choi": -92.0,
+        "Him": 196.0,
+        "Joe": 382.0,
+        "Jo9": -486.0
+      }
+    },
+    {
+      "roundIndex": 33,
+      "date": "2026-04-11",
+      "scores": {
+        "Bao": -57.0,
+        "Kwan": -57.0,
+        "John Choi": 184.0,
+        "Him": -143.0,
+        "Joe": 184.0,
+        "Jo9": -111.0
+      }
+    },
+    {
+      "roundIndex": 34,
+      "date": "2026-04-14",
+      "scores": {
+        "Kwan": -1450.0,
+        "Terrance": 1077.0,
+        "Bosley": -66.0,
+        "Jo9": 439.0
+      }
+    },
+    {
+      "roundIndex": 35,
+      "date": "2026-04-18",
+      "scores": {
+        "Bao": -449.0,
+        "Terrance": -749.0,
+        "Him": 1037.0,
+        "Harry": 161.0
+      }
+    },
+    {
+      "roundIndex": 36,
+      "date": "2026-04-18",
+      "scores": {
+        "Bao": 369.0,
+        "Kwan": -64.0,
+        "Terrance": 369.0,
+        "Him": -360.0,
+        "Harry": -63.0,
+        "Jo9": -251.0
+      }
+    },
+    {
+      "roundIndex": 37,
+      "date": "2026-04-18",
+      "scores": {
+        "Bao": -68.0,
+        "Kwan": -388.0,
+        "Terrance": -69.0,
+        "Him": -188.0,
+        "Jo9": 713.0
+      }
+    },
+    {
+      "roundIndex": 38,
+      "date": "2026-04-19",
+      "scores": {
+        "Bao": 303.0,
+        "Him": -146.0,
+        "Harry": 107.0,
+        "Jo9": -264.0
+      }
+    },
+    {
+      "roundIndex": 39,
+      "date": "2026-04-19",
+      "scores": {
+        "Bao": -216.0,
+        "Kwan": -139.0,
+        "Him": 652.0,
+        "Harry": -297.0
+      }
+    },
+    {
+      "roundIndex": 40,
+      "date": "2026-04-22",
+      "scores": {
+        "Bao": -105.0,
+        "Terrance": 856.0,
+        "Him": -1061.0,
+        "Jo9": 310.0
+      }
+    },
+    {
+      "roundIndex": 41,
+      "date": "2026-04-28",
+      "scores": {
+        "Bao": 29.0,
+        "Kwan": -161.0,
+        "John Choi": 415.0,
+        "Jo9": -283.0
+      }
+    },
+    {
+      "roundIndex": 42,
+      "date": "2026-04-28",
+      "scores": {
+        "Bao": -297.0,
+        "Kwan": 206.0,
+        "John Choi": -310.0,
+        "Jo9": 401.0
+      }
+    },
+    {
+      "roundIndex": 43,
+      "date": "2026-04-28",
+      "scores": {
+        "Bao": -233.0,
+        "Kwan": 274.0,
+        "John Choi": 554.0,
+        "Jo9": -595.0
+      }
+    },
+    {
+      "roundIndex": 44,
+      "date": "2026-04-28",
+      "scores": {
+        "Bao": -125.0,
+        "Terrance": -294.0,
+        "Him": -116.0,
+        "Joe": 535.0
+      }
+    },
+    {
+      "roundIndex": 45,
+      "date": "2026-05-01",
+      "scores": {
+        "Kwan": 76.0,
+        "John Choi": 169.0,
+        "Him": -368.0,
+        "Joe": 123.0
+      }
+    },
+    {
+      "roundIndex": 46,
+      "date": "2026-05-01",
+      "scores": {
+        "Kwan": -203.0,
+        "John Choi": 306.0,
+        "Him": -35.0,
+        "Joe": -68.0
+      }
+    },
+    {
+      "roundIndex": 47,
+      "date": "2026-05-01",
+      "scores": {
+        "Bao": 59.0,
+        "Kwan": 499.0,
+        "Him": -479.0,
+        "Joe": -79.0
+      }
+    },
+    {
+      "roundIndex": 48,
+      "date": "2026-05-01",
+      "scores": {
+        "Bao": -94.0,
+        "Kwan": -373.0,
+        "Him": 292.0,
+        "Joe": 175.0
+      }
+    },
+    {
+      "roundIndex": 49,
+      "date": "2026-05-02",
+      "scores": {
+        "Bao": 265.0,
+        "Kwan": -190.0,
+        "Terrance": -307.0,
+        "Him": 232.0
+      }
+    },
+    {
+      "roundIndex": 50,
+      "date": "2026-05-08",
+      "scores": {
+        "Kwan": 14.0,
+        "Terrance": -570.0,
+        "John Choi": -356.0,
+        "Jo9": 912.0
+      }
+    },
+    {
+      "roundIndex": 51,
+      "date": "2026-05-08",
+      "scores": {
+        "Kwan": -17.0,
+        "Terrance": -255.0,
+        "John Choi": 239.0,
+        "Jo9": 33.0
+      }
+    },
+    {
+      "roundIndex": 52,
+      "date": "2026-05-10",
+      "scores": {
+        "Bao": -41.0,
+        "Kwan": 230.0,
+        "Him": 67.0,
+        "Harry": -256.0
+      }
+    },
+    {
+      "roundIndex": 53,
+      "date": "2026-05-10",
+      "scores": {
+        "Bao": -244.0,
+        "Kwan": 778.0,
+        "Him": -41.0,
+        "Harry": -493.0
+      }
+    },
+    {
+      "roundIndex": 54,
+      "date": "2026-05-10",
+      "scores": {
+        "Bao": 114.0,
+        "Kwan": -208.0,
+        "Him": -84.0,
+        "Harry": 178.0
+      }
+    },
+    {
+      "roundIndex": 55,
+      "date": "2026-05-12",
+      "scores": {
+        "Bao": 46.0,
+        "John Choi": -186.0,
+        "Him": -101.0,
+        "Joe": 241.0
+      }
+    },
+    {
+      "roundIndex": 56,
+      "date": "2026-05-12",
+      "scores": {
+        "Bao": 324.0,
+        "John Choi": -76.0,
+        "Him": -250.0,
+        "Joe": 2.0
+      }
+    },
+    {
+      "roundIndex": 57,
+      "date": "2026-05-12",
+      "scores": {
+        "Bao": -210.0,
+        "John Choi": 679.0,
+        "Him": -189.0,
+        "Joe": -280.0
+      }
+    },
+    {
+      "roundIndex": 58,
+      "date": "2026-05-19",
+      "scores": {
+        "Bao": 400.0,
+        "Terrance": -105.0,
+        "John Choi": -36.0,
+        "Bosley": -259.0
+      }
+    },
+    {
+      "roundIndex": 59,
+      "date": "2026-05-19",
+      "scores": {
+        "Bao": 337.0,
+        "Terrance": 141.0,
+        "John Choi": -267.0,
+        "Bosley": -211.0
+      }
+    },
+    {
+      "roundIndex": 60,
+      "date": "2026-05-24",
+      "scores": {
+        "Bao": 344.0,
+        "Kwan": -76.0,
+        "Him": -441.0,
+        "Harry": 173.0
+      }
+    },
+    {
+      "roundIndex": 61,
+      "date": "2026-05-25",
+      "scores": {
+        "Bao": 261.0,
+        "Kwan": 153.0,
+        "Him": -366.0,
+        "Harry": -48.0
+      }
+    },
+    {
+      "roundIndex": 62,
+      "date": "2026-05-25",
+      "scores": {
+        "Bao": 449.0,
+        "Kwan": 255.0,
+        "Him": -416.0,
+        "Harry": -288.0
+      }
+    },
+    {
+      "roundIndex": 63,
+      "date": "2026-05-30",
+      "scores": {
+        "Bao": -51.0,
+        "Kwan": -6.0,
+        "Terrance": 223.0,
+        "Harry": -166.0
+      }
+    },
+    {
+      "roundIndex": 64,
+      "date": "2026-05-30",
+      "scores": {
+        "Bao": -325.0,
+        "Kwan": 661.0,
+        "Terrance": -325.0,
+        "Him": 277.0,
+        "Harry": -288.0
+      }
+    },
+    {
+      "roundIndex": 65,
+      "date": "2026-06-03",
+      "scores": {
+        "Bao": 744.0,
+        "Terrance": -205.0,
+        "John Choi": -542.0,
+        "Harry": 3.0
+      }
+    },
+    {
+      "roundIndex": 66,
+      "date": "2026-06-05",
+      "scores": {
+        "Bao": 688.0,
+        "Kwan": -270.0,
+        "Him": 151.0,
+        "Harry": -569.0
+      }
+    },
+    {
+      "roundIndex": 67,
+      "date": "2026-06-19",
+      "scores": {
+        "Bao": -170.0,
+        "Kwan": 717.0,
+        "Him": -140.0,
+        "Harry": -407.0
+      }
+    },
+    {
+      "roundIndex": 68,
+      "date": "2026-06-28",
+      "scores": {
+        "Kwan": 666.0,
+        "Him": 27.0,
+        "Harry": -372.0,
+        "Jo9": -321.0
+      }
+    },
+    {
+      "roundIndex": 69,
+      "date": "2026-07-03",
+      "scores": {
+        "Bao": -498.0,
+        "John Choi": 171.0,
+        "Him": 289.0,
+        "Joe": 38.0
+      }
+    },
+    {
+      "roundIndex": 70,
+      "date": "2026-07-27",
+      "scores": {
+        "Kwan": 625.0,
+        "Terrance": -415.0,
+        "John Choi": -19.0,
+        "Bosley": -191.0
+      }
+    },
+    {
+      "roundIndex": 71,
+      "date": "2026-07-27",
+      "scores": {
+        "Kwan": -358.0,
+        "Terrance": 885.0,
+        "John Choi": -231.0,
+        "Bosley": -296.0
+      }
+    },
+    {
+      "roundIndex": 72,
+      "date": "2026-08-29",
+      "scores": {
+        "Bao": -288.0,
+        "John Choi": -13.0,
+        "Him": -331.0,
+        "Harry": 632.0
+      }
+    },
+    {
+      "roundIndex": 73,
+      "date": "2026-08-29",
+      "scores": {
+        "Bao": 145.0,
+        "Kwan": 290.0,
+        "John Choi": -124.0,
+        "Harry": -311.0
+      }
+    },
+    {
+      "roundIndex": 74,
+      "date": "2026-09-12",
+      "scores": {
+        "Bao": 104.0,
+        "Terrance": -252.0,
+        "Him": -278.0,
+        "Harry": 426.0
+      }
+    },
+    {
+      "roundIndex": 75,
+      "date": "2026-09-12",
+      "scores": {
+        "Bao": -348.0,
+        "Terrance": -174.0,
+        "Him": 140.0,
+        "Harry": 382.0
+      }
+    },
+    {
+      "roundIndex": 76,
+      "date": "2026-09-12",
+      "scores": {
+        "Bao": 228.0,
+        "Terrance": 252.0,
+        "Him": -124.0,
+        "Harry": -356.0
+      }
+    },
+    {
+      "roundIndex": 77,
+      "date": "2026-09-20",
+      "scores": {
+        "Kwan": 470.0,
+        "John Choi": 566.0,
+        "Him": -351.0,
+        "Harry": -685.0
+      }
+    },
+    {
+      "roundIndex": 78,
+      "date": "2026-09-20",
+      "scores": {
+        "Kwan": -296.0,
+        "John Choi": 391.0,
+        "Him": 580.0,
+        "Harry": -675.0
+      }
+    },
+    {
+      "roundIndex": 79,
+      "date": "2026-09-26",
+      "scores": {
+        "Bao": -61.0,
+        "Kwan": -311.0,
+        "Him": 81.0,
+        "Harry": 291.0
+      }
+    },
+    {
+      "roundIndex": 80,
+      "date": "2026-09-26",
+      "scores": {
+        "Bao": -211.0,
+        "Kwan": -5.0,
+        "Him": -151.0,
+        "Harry": 367.0
+      }
+    },
+    {
+      "roundIndex": 81,
+      "date": "2026-09-26",
+      "scores": {
+        "Bao": -378.0,
+        "Kwan": 202.0,
+        "Him": 345.0,
+        "Harry": -169.0
+      }
+    },
+    {
+      "roundIndex": 82,
+      "date": "2026-09-26",
+      "scores": {
+        "Bao": 1027.0,
+        "Kwan": -296.0,
+        "Him": -203.0,
+        "Harry": -528.0
+      }
+    },
+    {
+      "roundIndex": 83,
+      "date": "2026-10-01",
+      "scores": {
+        "Bao": 276.0,
+        "Kwan": -197.0,
+        "John Choi": 15.0,
+        "Him": -94.0
+      }
+    },
+    {
+      "roundIndex": 84,
+      "date": "2026-10-01",
+      "scores": {
+        "Bao": -461.0,
+        "Kwan": 711.0,
+        "John Choi": 255.0,
+        "Harry": -505.0
+      }
+    },
+    {
+      "roundIndex": 85,
+      "date": "2026-10-01",
+      "scores": {
+        "Bao": -1265.0,
+        "Kwan": 70.0,
+        "John Choi": 253.0,
+        "Harry": 942.0
+      }
+    },
+    {
+      "roundIndex": 86,
+      "date": "2026-10-04",
+      "scores": {
+        "Kwan": -15.0,
+        "John Choi": -171.0,
+        "Him": 66.0,
+        "Jo9": 120.0
+      }
+    },
+    {
+      "roundIndex": 87,
+      "date": "2026-10-04",
+      "scores": {
+        "Kwan": -171.0,
+        "John Choi": -33.0,
+        "Him": 276.0,
+        "Jo9": -72.0
+      }
+    },
+    {
+      "roundIndex": 88,
+      "date": "2026-10-04",
+      "scores": {
+        "Kwan": 174.0,
+        "Him": -194.0,
+        "Harry": -247.0,
+        "Jo9": 267.0
+      }
+    },
+    {
+      "roundIndex": 89,
+      "date": "2026-10-04",
+      "scores": {
+        "Kwan": -267.0,
+        "Him": 233.0,
+        "Harry": 184.0,
+        "Jo9": -150.0
+      }
+    },
+    {
+      "roundIndex": 90,
+      "date": "2026-10-09",
+      "scores": {
+        "Bao": 155.0,
+        "Him": -7.0,
+        "Harry": 176.0,
+        "Jo9": -324.0
+      }
+    },
+    {
+      "roundIndex": 91,
+      "date": "2026-10-09",
+      "scores": {
+        "Bao": -855.0,
+        "Kwan": 102.0,
+        "Him": -253.0,
+        "Harry": 1006.0
+      }
+    },
+    {
+      "roundIndex": 92,
+      "date": "2026-10-14",
+      "scores": {
+        "Kwan": 156.0,
+        "Him": -46.0,
+        "Harry": -84.0,
+        "Jo9": -26.0
+      }
+    },
+    {
+      "roundIndex": 93,
+      "date": "2026-10-14",
+      "scores": {
+        "Kwan": -55.0,
+        "Him": -154.0,
+        "Harry": -65.0,
+        "Jo9": 274.0
+      }
+    },
+    {
+      "roundIndex": 94,
+      "date": "2026-10-14",
+      "scores": {
+        "Kwan": 6.0,
+        "Him": -127.0,
+        "Harry": 166.0,
+        "Jo9": -45.0
+      }
+    },
+    {
+      "roundIndex": 95,
+      "date": "2026-10-17",
+      "scores": {
+        "Bao": 337.0,
+        "Kwan": -63.0,
+        "Him": -104.0,
+        "Harry": -170.0
+      }
+    },
+    {
+      "roundIndex": 96,
+      "date": "2026-10-17",
+      "scores": {
+        "Bao": 790.0,
+        "Kwan": -131.0,
+        "Him": 171.0,
+        "Harry": -830.0
+      }
+    },
+    {
+      "roundIndex": 97,
+      "date": "2026-10-17",
+      "scores": {
+        "Bao": -223.0,
+        "Kwan": 179.0,
+        "Him": 581.0,
+        "Harry": -537.0
+      }
+    },
+    {
+      "roundIndex": 98,
+      "date": "2026-11-04",
+      "scores": {
+        "Kwan": -21.0,
+        "John Choi": 753.0,
+        "Him": -580.0,
+        "Harry": -152.0
+      }
+    },
+    {
+      "roundIndex": 99,
+      "date": "2026-11-07",
+      "scores": {
+        "Bao": -798.0,
+        "Kwan": -186.0,
+        "Him": -12.0,
+        "Harry": 996.0
+      }
+    },
+    {
+      "roundIndex": 100,
+      "date": "2026-11-07",
+      "scores": {
+        "Bao": 470.0,
+        "Kwan": 3.0,
+        "Him": -264.0,
+        "Harry": -209.0
+      }
+    },
+    {
+      "roundIndex": 101,
+      "date": "2026-11-14",
+      "scores": {
+        "Bao": 140.0,
+        "Kwan": -23.0,
+        "Terrance": 140.0,
+        "Him": -91.0,
+        "Jo9": -166.0
+      }
+    },
+    {
+      "roundIndex": 102,
+      "date": "2026-11-14",
+      "scores": {
+        "Bao": -179.0,
+        "Kwan": 636.0,
+        "Terrance": -179.0,
+        "Him": -198.0,
+        "Jo9": -80.0
+      }
+    },
+    {
+      "roundIndex": 103,
+      "date": "2026-11-14",
+      "scores": {
+        "Bao": 138.5,
+        "Kwan": -227.0,
+        "Terrance": 138.5,
+        "Him": -143.0,
+        "Jo9": 93.0
+      }
+    },
+    {
+      "roundIndex": 104,
+      "date": "2026-11-14",
+      "scores": {
+        "Bao": -32.0,
+        "Kwan": 68.0,
+        "Terrance": -299.0,
+        "Jo9": 263.0
+      }
+    },
+    {
+      "roundIndex": 105,
+      "date": "2026-11-14",
+      "scores": {
+        "Bao": -227.0,
+        "Kwan": -190.0,
+        "Terrance": -736.0,
+        "Jo9": 1153.0
+      }
+    },
+    {
+      "roundIndex": 106,
+      "date": "2026-12-04",
+      "scores": {
+        "Bao": -115.0,
+        "Kwan": -388.0,
+        "Terrance": 588.0,
+        "Him": -85.0
+      }
+    },
+    {
+      "roundIndex": 107,
+      "date": "2026-12-04",
+      "scores": {
+        "Bao": 106.0,
+        "Kwan": 17.0,
+        "Terrance": 106.0,
+        "Him": -160.0,
+        "Harry": -69.0
+      }
+    },
+    {
+      "roundIndex": 108,
+      "date": "2026-12-04",
+      "scores": {
+        "Bao": -275.0,
+        "Kwan": 111.0,
+        "Terrance": -274.0,
+        "Him": 920.0,
+        "Harry": -482.0
+      }
+    },
+    {
+      "roundIndex": 109,
+      "date": "2026-12-10",
+      "scores": {
+        "Bao": -338.0,
+        "Kwan": 127.0,
+        "Him": -447.0,
+        "Harry": 658.0
+      }
+    },
+    {
+      "roundIndex": 110,
+      "date": "2026-12-20",
+      "scores": {
+        "Bao": -94.0,
+        "Kwan": 312.0,
+        "Him": -398.0,
+        "Harry": 180.0
+      }
+    },
+    {
+      "roundIndex": 111,
+      "date": "2026-12-28",
+      "scores": {
+        "Bao": -125.0,
+        "Kwan": 92.0,
+        "Terrance": -8.0,
+        "Him": 41.0
+      }
+    },
+    {
+      "roundIndex": 112,
+      "date": "2026-12-28",
+      "scores": {
+        "Bao": 122.0,
+        "Kwan": -394.0,
+        "Terrance": -177.0,
+        "Him": 449.0
+      }
+    },
+    {
+      "roundIndex": 113,
+      "date": "2026-12-29",
+      "scores": {
+        "Bao": 144.0,
+        "Terrance": -561.0,
+        "John Choi": 224.0,
+        "Him": 193.0
+      }
+    },
+    {
+      "roundIndex": 114,
+      "date": "2026-12-29",
+      "scores": {
+        "Terrance": -91.0,
+        "John Choi": -62.0,
+        "Him": 37.0,
+        "Harry": 116.0
+      }
+    },
+    {
+      "roundIndex": 115,
+      "date": "2026-12-29",
+      "scores": {
+        "Terrance": 200.0,
+        "John Choi": 236.0,
+        "Him": 10.0,
+        "Harry": -446.0
+      }
+    },
+    {
+      "roundIndex": 116,
+      "date": "2026-12-31",
+      "scores": {
+        "Bao": 288.0,
+        "Terrance": -30.0,
+        "Him": -208.0,
+        "Harry": -50.0
+      }
+    },
+    {
+      "roundIndex": 117,
+      "date": "2026-12-31",
+      "scores": {
+        "Bao": -842.0,
+        "Terrance": 588.0,
+        "Him": -214.0,
+        "Harry": 468.0
+      }
+    }
+  ]
+}
