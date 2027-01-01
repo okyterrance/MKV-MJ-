@@ -254,6 +254,8 @@ export function classifyMatches(matches, players) {
   return { party, solo, index };
 }
 
+export const MIN_PENALTY_FLOOR = -3;
+
 export function computeLolStandings(players, partyMatches, minGamesThreshold = 5, sortBy = 'penalty') {
   const threshold = Math.max(1, Math.floor(Number(minGamesThreshold) || 5));
   const index = buildTrackedIndex(players);
@@ -293,7 +295,12 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
     });
   }
 
-  for (const rawMatch of partyMatches || []) {
+  // Sort chronologically so the -3 minimum floor caps running banked carry credits accurately
+  const chronologicalMatches = [...(partyMatches || [])].sort(
+    (a, b) => (Number(a.gameCreation) || 0) - (Number(b.gameCreation) || 0)
+  );
+
+  for (const rawMatch of chronologicalMatches) {
     const m = rawMatch.participants?.[0]?.teamDmgRank !== undefined ? rawMatch : annotateMatchPenalties(rawMatch);
     for (const p of m.participants || []) {
       const tp = matchTrackedPlayer(p, index);
@@ -317,9 +324,14 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
       st.totalDamageShare += share;
       st.totalDamageTaken += taken;
       const pts = Number(p.penaltyPoints) || 0;
-      st.penaltyPoints += pts;
-      if (pts > 0) st.penaltyAdded += pts;
-      if (pts < 0) st.carryReduced += Math.abs(pts);
+      if (pts > 0) {
+        st.penaltyAdded += pts;
+        st.penaltyPoints += pts;
+      } else if (pts < 0) {
+        const nextScore = Math.max(MIN_PENALTY_FLOOR, st.penaltyPoints + pts);
+        st.carryReduced += Math.max(0, st.penaltyPoints - nextScore);
+        st.penaltyPoints = nextScore;
+      }
       if (p.supportExempt) st.supportExemptCount += 1;
       if (p.isSupport) st.supportGames += 1;
 

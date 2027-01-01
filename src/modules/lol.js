@@ -38,25 +38,8 @@ function formatSyncTime(iso) {
   }
 }
 
-function renderPeriodSegmented(activePeriod) {
-  const opts = [
-    { id: '2027', label: '2027' },
-    { id: '2026', label: '2026' },
-    { id: 'ALL', label: '全部' },
-  ];
-  return `
-    <div class="segmented" role="group" aria-label="年份切換">
-      ${opts
-        .map(
-          (o) => `
-        <button type="button" class="segmented-btn ${activePeriod === o.id ? 'is-active' : ''}" data-action="switch-lol-period" data-period="${o.id}">
-          ${o.label}
-        </button>
-      `
-        )
-        .join('')}
-    </div>
-  `;
+function renderPeriodSegmented() {
+  return `<span class="tabular" style="font-size:14px; font-weight:700; color:var(--text-secondary);">2027 賽季</span>`;
 }
 
 function renderAugmentTags(augments) {
@@ -340,7 +323,7 @@ function renderStandingsTab(state, standings) {
       <div class="formula-box">
         <div><strong>低輸出分（越高分越戇鳩 · 2027 年起計 · 須 ≥ 4 位名單內玩家同隊）</strong></div>
         <ul>
-          <li>勝場：隊內輸出最高（第 1 名）-1 分；輸出最低（第 5 名）+1 分</li>
+          <li>勝場：隊內輸出最高（第 1 名）-1 分（最低封頂 -3 分）；輸出最低（第 5 名）+1 分</li>
           <li>敗場：隊內輸出最低兩位（第 4、第 5 名）各 +1 分</li>
           <li>Support 豁免：出 ≥ 3 件輔助裝（軟輔／治療護盾裝，坦克裝不計）不加分，亦不順延累及上一名</li>
         </ul>
@@ -721,8 +704,8 @@ function renderSettingsTab(state, partyCount, soloCount) {
 }
 
 export function renderLolView(state) {
-  const allMatches = state.lolMatches || [];
-  const periodMatches = filterMatchesByPeriod(allMatches, state.lolPeriod);
+  const allMatches = (state.lolMatches || []).filter((m) => String(m.date || '') >= '2027-01-01');
+  const periodMatches = filterMatchesByPeriod(allMatches, '2027');
   const { party, solo, index } = classifyMatches(periodMatches, state.lolPlayers || []);
   const allClassified = classifyMatches(allMatches, state.lolPlayers || []);
 
@@ -754,7 +737,7 @@ export function renderLolView(state) {
       <section class="hero-band">
         <div class="container">
           <div class="hero-top">
-            <h1 class="hero-title">英雄聯盟 · 大混戰</h1>
+            <h1 class="hero-title">英雄聯盟 · 2027</h1>
             <div class="hero-cta-group">
               <button type="button" class="btn btn-primary" data-action="switch-lol-tab" data-tab="party">開黑紀錄</button>
               <button type="button" class="btn btn-outline-dark" data-action="switch-lol-tab" data-tab="augments">增幅統計</button>

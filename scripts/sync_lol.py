@@ -318,6 +318,9 @@ def resolve_puuid(port, token, riot_id, local_idx):
     return None, riot_id.strip()
 
 
+MIN_CREATION_MS = int(datetime.datetime(2027, 1, 1, 0, 0, 0, tzinfo=HK_TZ).timestamp() * 1000)
+
+
 def fetch_player_mayhem_ids(port, token, puuid, existing_ids, max_games=200, full_scan=False):
     found = []
     page_size = 20
@@ -340,7 +343,12 @@ def fetch_player_mayhem_ids(port, token, puuid, existing_ids, max_games=200, ful
 
         page_kiwi = 0
         page_new = 0
+        reached_pre_2027 = False
         for g in games:
+            creation_ms = int(g.get("gameCreation") or 0)
+            if creation_ms > 0 and creation_ms < MIN_CREATION_MS:
+                reached_pre_2027 = True
+                continue
             if g.get("gameMode") == "KIWI" or int(g.get("queueId") or 0) == 2400:
                 page_kiwi += 1
                 gid = str(g.get("gameId") or "").strip()
@@ -348,7 +356,7 @@ def fetch_player_mayhem_ids(port, token, puuid, existing_ids, max_games=200, ful
                     found.append(gid)
                     page_new += 1
 
-        if len(games) < page_size:
+        if reached_pre_2027 or len(games) < page_size:
             break
 
         if not full_scan and page_kiwi > 0 and page_new == 0:
@@ -364,7 +372,11 @@ def fetch_player_mayhem_ids(port, token, puuid, existing_ids, max_games=200, ful
 def build_match_payload(detail, champs, items_map, augments_map):
     game_id = str(detail.get("gameId") or "").strip()
     creation_ms = int(detail.get("gameCreation") or 0)
+    if creation_ms > 0 and creation_ms < MIN_CREATION_MS:
+        return None
     dt = datetime.datetime.fromtimestamp(creation_ms / 1000.0, tz=HK_TZ) if creation_ms > 0 else datetime.datetime.now(tz=HK_TZ)
+    if dt.year < 2027:
+        return None
 
     id_map = {}
     for pi in detail.get("participantIdentities", []):
@@ -512,7 +524,7 @@ def main():
         try:
             detail = lcu_get(port, lcu_token, f"/lol-match-history/v1/games/{gid}")
             payload = build_match_payload(detail, champs, items_map, augments_map)
-            if payload["participants"]:
+            if payload and payload.get("participants"):
                 matches_to_push.append(payload)
             if i % 10 == 0 or i == len(new_game_ids):
                 print(f"   進度 {i}/{len(new_game_ids)}")

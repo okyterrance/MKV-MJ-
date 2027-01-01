@@ -399,6 +399,20 @@ async function ensureLolBootstrapped() {
       }
     }
 
+    // Purge any pre-2027 LoL matches (only 2027+ is logged)
+    const oldMatchesSnap = await db.collection('lol_matches').where('date', '<', '2027-01-01').get();
+    if (!oldMatchesSnap.empty) {
+      const docs = oldMatchesSnap.docs;
+      for (let i = 0; i < docs.length; i += 400) {
+        const batch = db.batch();
+        for (const doc of docs.slice(i, i + 400)) {
+          batch.delete(doc.ref);
+        }
+        await batch.commit();
+      }
+      console.log(`Purged ${docs.length} pre-2027 LoL match documents.`);
+    }
+
     return cachedLolConfig;
   })().catch((err) => {
     lolBootstrapPromise = null;
@@ -482,9 +496,10 @@ function sanitizeLolMatch(raw) {
 
   const gameCreation = Math.max(0, Math.floor(Number(raw.gameCreation) || 0));
   const date = String(raw.date || '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < '2027-01-01') return null;
   const dateTime = String(raw.dateTime || `${date} 00:00`).trim().slice(0, 20);
   const year = /^\d{4}$/.test(String(raw.year || '')) ? String(raw.year) : date.slice(0, 4);
+  if (year < '2027') return null;
   const durationSec = Math.max(0, Math.min(86400, Math.floor(Number(raw.durationSec) || 0)));
   const queueId = Math.max(0, Math.floor(Number(raw.queueId) || 2400));
   const gameMode = String(raw.gameMode || 'KIWI').trim().slice(0, 30);
@@ -999,6 +1014,7 @@ app.get('/api/lol/data', requirePinAuth, async (_req, res) => {
           participants: Array.isArray(data.participants) ? data.participants : [],
         };
       })
+      .filter((m) => m.date >= '2027-01-01')
       .sort((a, b) => b.gameCreation - a.gameCreation);
 
     res.json({ config, players, matches });
