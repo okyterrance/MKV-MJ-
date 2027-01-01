@@ -499,6 +499,7 @@ function sanitizeLolMatch(raw) {
           .map((it) => ({
             id: Math.max(0, Math.floor(Number(it?.id) || 0)),
             name: String(it?.name || '').trim().slice(0, 60),
+            ...(it?.isSupport ? { isSupport: true } : {}),
           }))
           .filter((it) => it.id > 0)
       : [];

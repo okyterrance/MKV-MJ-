@@ -1246,7 +1246,7 @@ button {
 
 .lol-awards-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -1259,6 +1259,16 @@ button {
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+}
+
+.lol-award-card.is-neg {
+  border-top-color: var(--tone-negative);
+  background: var(--tone-negative-bg);
+}
+
+.lol-award-card.is-neg .lol-award-label,
+.lol-award-card.is-neg .lol-award-val {
+  color: var(--tone-negative);
 }
 
 .lol-award-label {
@@ -1395,6 +1405,38 @@ button {
   border: 1px solid rgba(140, 52, 36, 0.28);
 }
 
+.lol-penalty-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: var(--radius);
+  background: var(--tone-negative);
+  color: #ffffff;
+}
+
+.lol-sup-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+}
+
+.lol-sup-badge.is-exempt {
+  background: var(--tone-positive-bg);
+  color: var(--tone-positive);
+  border-color: var(--accent);
+}
+
 .lol-champ-name {
   font-family: var(--font-serif);
   font-size: 15px;
@@ -1507,6 +1549,13 @@ button {
   background: var(--bg-page);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+
+.lol-item-tag.is-support-item {
+  border-color: var(--accent);
+  color: var(--tone-positive);
+  background: #fdf8ef;
+  font-weight: 600;
 }
 
 .lol-aug-stat-val {

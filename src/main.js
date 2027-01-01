@@ -37,6 +37,7 @@ const state = {
   // League of Legends (ARAM: Mayhem) state
   lolTab: 'standings',
   lolPeriod: 'ALL',
+  lolSortBy: 'penalty',
   lolConfig: { minGamesThreshold: 5, syncToken: '', lastSyncAt: '', lastSyncSummary: '' },
   lolPlayers: [],
   lolMatches: [],
@@ -403,6 +404,9 @@ function bindAppEvents() {
       state.lolPeriod = btn.dataset.period;
       state.lolExpandedPlayers.clear();
       state.lolExpandedMatches.clear();
+      render();
+    } else if (action === 'switch-lol-sort') {
+      state.lolSortBy = btn.dataset.sort;
       render();
     } else if (action === 'switch-lol-aug-scope') {
       state.lolAugScope = btn.dataset.scope;

@@ -70,6 +70,31 @@ def lcu_get(port, token, endpoint):
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _curl_json(url, method="GET", headers=None, payload=None, timeout=30):
+    cmd = ["curl", "-sSL", "--fail-with-body", "--max-time", str(timeout), "-X", method]
+    for k, v in (headers or {}).items():
+        cmd.extend(["-H", f"{k}: {v}"])
+    input_bytes = None
+    if payload is not None:
+        input_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        cmd.extend(["--data-binary", "@-"])
+    cmd.append(url)
+    proc = subprocess.run(cmd, input=input_bytes, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    out = proc.stdout.decode("utf-8", errors="replace").strip()
+    if proc.returncode != 0:
+        err = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"curl 請求失敗 ({proc.returncode}): {(out or err)[:200]}")
+    return json.loads(out) if out else {}
+
+
+def _is_ssl_cert_error(exc):
+    msg = str(exc)
+    if "CERTIFICATE_VERIFY_FAILED" in msg or "unable to get local issuer certificate" in msg:
+        return True
+    reason = getattr(exc, "reason", None)
+    return isinstance(reason, ssl.SSLError)
+
+
 def mkv_request(base_url, sync_token, path, method="GET", payload=None):
     url = f"{base_url.rstrip('/')}{path}"
     headers = {
@@ -88,6 +113,10 @@ def mkv_request(base_url, sync_token, path, method="GET", payload=None):
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", errors="replace")
         raise RuntimeError(f"MK Village API 錯誤 ({e.code}): {body[:200]}") from e
+    except Exception as e:
+        if _is_ssl_cert_error(e):
+            return _curl_json(url, method=method, headers=headers, payload=payload, timeout=30)
+        raise
 
 
 def normalize_rarity(raw):
@@ -119,6 +148,37 @@ def detect_transmute(name, alias=""):
     return True, "other"
 
 
+# Known completed Enchanter / Heal-Shield / Utility Support item base IDs (id % 10000)
+# Deliberately excludes pure Tank items so Blitzcrank / tank supports do not count.
+SUPPORT_ITEM_BASE_IDS = {
+    6617,  # 月之石再生裝置 (Moonstone Renewer)
+    3504,  # 熾灼魔器 (Ardent Censer)
+    6616,  # 流水之杖 (Staff of Flowing Water)
+    3107,  # 贖罪神石 (Redemption)
+    3222,  # 米凱爾的祝福 (Mikael's Blessing)
+    6620,  # 希利亞的迴響 (Echoes of Helia)
+    6621,  # 黎明核心 (Dawncore)
+    2065,  # 蘇瑞亞的戰歌 (Shurelya's Battlesong)
+    4005,  # 帝王命令 (Imperial Mandate)
+    4011,  # 花曉之劍 / 破曉之劍 (Sword of Blossoming Dawn)
+}
+
+
+def detect_support_item(item_id, name="", description="", price_total=0):
+    base_id = int(item_id or 0) % 10000
+    if base_id in SUPPORT_ITEM_BASE_IDS:
+        return True
+    desc = str(description or "")
+    # Any completed legendary item (>= 1800g) granting Heal & Shield Power is an enchanter support item
+    if int(price_total or 0) >= 1800 and (
+        ("治療與護盾" in desc)
+        or ("治疗与护盾" in desc)
+        or ("heal and shield power" in desc.lower())
+    ):
+        return True
+    return False
+
+
 def load_static_maps(port, token):
     champs = {}
     items = {}
@@ -136,7 +196,16 @@ def load_static_maps(port, token):
         for it in lcu_get(port, token, "/lol-game-data/assets/v1/items.json"):
             iid = int(it.get("id") or 0)
             if iid > 0:
-                items[iid] = str(it.get("name") or iid)
+                iname = str(it.get("name") or iid)
+                items[iid] = {
+                    "name": iname,
+                    "isSupport": detect_support_item(
+                        iid,
+                        iname,
+                        it.get("description", ""),
+                        it.get("priceTotal", 0),
+                    ),
+                }
     except Exception:
         pass
 
@@ -156,32 +225,36 @@ def load_static_maps(port, token):
 
     # Supplement from CommunityDragon zh_tw (optional, never blocks sync)
     try:
-        req = urllib.request.Request(
-            "https://raw.communitydragon.org/latest/cdragon/augments/zh_tw.json",
-            headers={"User-Agent": "MKV-LoL-Sync/1.0"},
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            cd_data = json.loads(resp.read().decode("utf-8"))
-            cd_list = cd_data.get("augments", cd_data) if isinstance(cd_data, dict) else cd_data
-            if isinstance(cd_list, list):
-                for aug in cd_list:
-                    aid = int(aug.get("id") or 0)
-                    if aid <= 0:
-                        continue
-                    cd_name = str(aug.get("name") or "").strip()
-                    cd_alias = str(aug.get("alias") or aug.get("apiName") or "").strip()
-                    cd_rarity = normalize_rarity(aug.get("rarity"))
-                    if aid not in augments:
-                        augments[aid] = {
-                            "name": cd_name or cd_alias or f"Augment #{aid}",
-                            "rarity": cd_rarity,
-                            "alias": cd_alias,
-                        }
-                    else:
-                        if cd_name and (augments[aid]["name"].startswith("Augment #") or augments[aid]["name"] == augments[aid]["alias"]):
-                            augments[aid]["name"] = cd_name
-                        if cd_alias and not augments[aid]["alias"]:
-                            augments[aid]["alias"] = cd_alias
+        cd_url = "https://raw.communitydragon.org/latest/cdragon/augments/zh_tw.json"
+        try:
+            req = urllib.request.Request(cd_url, headers={"User-Agent": "MKV-LoL-Sync/1.0"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                cd_data = json.loads(resp.read().decode("utf-8"))
+        except Exception as e:
+            if _is_ssl_cert_error(e):
+                cd_data = _curl_json(cd_url, headers={"User-Agent": "MKV-LoL-Sync/1.0"}, timeout=10)
+            else:
+                raise
+        cd_list = cd_data.get("augments", cd_data) if isinstance(cd_data, dict) else cd_data
+        if isinstance(cd_list, list):
+            for aug in cd_list:
+                aid = int(aug.get("id") or 0)
+                if aid <= 0:
+                    continue
+                cd_name = str(aug.get("name") or "").strip()
+                cd_alias = str(aug.get("alias") or aug.get("apiName") or "").strip()
+                cd_rarity = normalize_rarity(aug.get("rarity"))
+                if aid not in augments:
+                    augments[aid] = {
+                        "name": cd_name or cd_alias or f"Augment #{aid}",
+                        "rarity": cd_rarity,
+                        "alias": cd_alias,
+                    }
+                else:
+                    if cd_name and (augments[aid]["name"].startswith("Augment #") or augments[aid]["name"] == augments[aid]["alias"]):
+                        augments[aid]["name"] = cd_name
+                    if cd_alias and not augments[aid]["alias"]:
+                        augments[aid]["alias"] = cd_alias
     except Exception:
         pass
 
@@ -325,7 +398,14 @@ def build_match_payload(detail, champs, items_map, augments_map):
         for slot in range(6):
             iid = int(st.get(f"item{slot}") or 0)
             if iid > 0:
-                p_items.append({"id": iid, "name": items_map.get(iid, str(iid))})
+                meta = items_map.get(iid)
+                if isinstance(meta, dict):
+                    iname = meta.get("name", str(iid))
+                    is_sup = bool(meta.get("isSupport"))
+                else:
+                    iname = str(meta) if meta else str(iid)
+                    is_sup = detect_support_item(iid, iname)
+                p_items.append({"id": iid, "name": iname, "isSupport": is_sup})
 
         p_augments = []
         for slot in range(1, 7):

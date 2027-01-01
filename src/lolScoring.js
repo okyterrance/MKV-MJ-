@@ -38,6 +38,143 @@ export function getTransmuteType(aug) {
   return 'other';
 }
 
+// Completed Enchanter / Heal-Shield / Utility Support item base IDs (id % 10000).
+// Pure Tank items are deliberately excluded so Blitzcrank / tank supports do not qualify.
+const SUPPORT_ITEM_BASE_IDS = new Set([
+  6617, // 月之石再生裝置 (Moonstone Renewer)
+  3504, // 熾灼魔器 (Ardent Censer)
+  6616, // 流水之杖 (Staff of Flowing Water)
+  3107, // 贖罪神石 (Redemption)
+  3222, // 米凱爾的祝福 (Mikael's Blessing)
+  6620, // 希利亞的迴響 (Echoes of Helia)
+  6621, // 黎明核心 (Dawncore)
+  2065, // 蘇瑞亞的戰歌 (Shurelya's Battlesong)
+  4005, // 帝王命令 (Imperial Mandate)
+  4011, // 花曉之劍 / 破曉之劍 (Sword of Blossoming Dawn)
+]);
+
+const SUPPORT_ITEM_KEYWORDS = [
+  '月之石',
+  '月石',
+  '熾灼魔器',
+  '流水之杖',
+  '流水法杖',
+  '贖罪神石',
+  '救贖',
+  '米凱爾',
+  '希利亞',
+  '赫利亞',
+  '黎明核心',
+  '破曉之核',
+  '蘇瑞亞',
+  '舒瑞亞',
+  '帝王命令',
+  '花曉之劍',
+  '破曉之劍',
+  '綻晨之劍',
+  '綻放黎明',
+  '聖歌冠冕',
+  '低語頭環',
+  'moonstone',
+  'ardent censer',
+  'staff of flowing water',
+  'redemption',
+  'mikael',
+  'echoes of helia',
+  'dawncore',
+  'shurelya',
+  'imperial mandate',
+  'sword of blossoming dawn',
+  'diadem of songs',
+];
+
+export function isSupportItem(item) {
+  if (!item) return false;
+  if (item.isSupport) return true;
+  const baseId = Math.floor(Number(item.id) || 0) % 10000;
+  if (SUPPORT_ITEM_BASE_IDS.has(baseId)) return true;
+  const nameLower = String(item.name || '').toLowerCase();
+  if (!nameLower) return false;
+  return SUPPORT_ITEM_KEYWORDS.some((kw) => nameLower.includes(kw));
+}
+
+export function countSupportItems(participant) {
+  const items = Array.isArray(participant?.items) ? participant.items : [];
+  let count = 0;
+  for (const it of items) {
+    if (isSupportItem(it)) count += 1;
+  }
+  return count;
+}
+
+/**
+ * Low-damage penalty rule per team:
+ * - Win: lowest-damage 1 player on the team gets +1 point.
+ * - Loss: lowest-damage 2 players on the team get +1 point.
+ * - Support exemption: a player with >= 3 Support items is exempt (0 points),
+ *   and the penalty does NOT shift upward to the 3rd/4th place player.
+ */
+export function annotateMatchPenalties(match) {
+  const rawParticipants = Array.isArray(match?.participants) ? match.participants : [];
+  const teams = new Map();
+
+  rawParticipants.forEach((p, idx) => {
+    const tid = Number(p.teamId) === 200 ? 200 : 100;
+    if (!teams.has(tid)) teams.set(tid, []);
+    teams.get(tid).push({ p, idx });
+  });
+
+  const metaByIndex = new Map();
+
+  for (const members of teams.values()) {
+    const descSorted = [...members].sort(
+      (a, b) => (Number(b.p.damageToChampions) || 0) - (Number(a.p.damageToChampions) || 0)
+    );
+    const dmgRankByIdx = new Map();
+    descSorted.forEach((m, rankIdx) => {
+      dmgRankByIdx.set(m.idx, rankIdx + 1);
+    });
+
+    const ascSorted = [...members].sort(
+      (a, b) => (Number(a.p.damageToChampions) || 0) - (Number(b.p.damageToChampions) || 0)
+    );
+    const teamWon = Boolean(members[0]?.p?.win);
+    const bottomSlots = teamWon ? 1 : 2;
+    const cutoffIdx = Math.min(bottomSlots, ascSorted.length) - 1;
+    const cutoffDmg = cutoffIdx >= 0 ? Number(ascSorted[cutoffIdx].p.damageToChampions) || 0 : -1;
+
+    for (const { p, idx } of members) {
+      const supportItemCount = countSupportItems(p);
+      const isSupport = supportItemCount >= 3;
+      const dmg = Number(p.damageToChampions) || 0;
+      const inBottomSlot = ascSorted.length > 0 && dmg <= cutoffDmg;
+      const supportExempt = inBottomSlot && isSupport;
+      const penaltyPoints = inBottomSlot && !isSupport ? 1 : 0;
+
+      metaByIndex.set(idx, {
+        supportItemCount,
+        isSupport,
+        supportExempt,
+        penaltyPoints,
+        teamDmgRank: dmgRankByIdx.get(idx) || 0,
+      });
+    }
+  }
+
+  const participants = rawParticipants.map((p, idx) => ({
+    ...p,
+    ...(metaByIndex.get(idx) || {
+      supportItemCount: 0,
+      isSupport: false,
+      supportExempt: false,
+      penaltyPoints: 0,
+      teamDmgRank: 0,
+    }),
+  }));
+
+  return { ...match, participants };
+}
+
 export function buildTrackedIndex(players) {
   const byPuuid = new Map();
   const byRiotId = new Map();
@@ -73,10 +210,10 @@ export function classifyMatches(matches, players) {
   const party = [];
   const solo = [];
 
-  for (const m of matches || []) {
-    const participants = Array.isArray(m.participants) ? m.participants : [];
+  for (const rawMatch of matches || []) {
+    const m = annotateMatchPenalties(rawMatch);
     const tracked = [];
-    for (const p of participants) {
+    for (const p of m.participants) {
       const tp = matchTrackedPlayer(p, index);
       if (tp) {
         tracked.push({ ...p, canonicalRiotId: tp.riotId });
@@ -92,7 +229,7 @@ export function classifyMatches(matches, players) {
   return { party, solo, index };
 }
 
-export function computeLolStandings(players, partyMatches, minGamesThreshold = 5) {
+export function computeLolStandings(players, partyMatches, minGamesThreshold = 5, sortBy = 'penalty') {
   const threshold = Math.max(1, Math.floor(Number(minGamesThreshold) || 5));
   const index = buildTrackedIndex(players);
   const map = new Map();
@@ -115,6 +252,9 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
       maxDamage: 0,
       maxDamageChamp: '',
       maxDamageDate: '',
+      penaltyPoints: 0,
+      supportExemptCount: 0,
+      supportGames: 0,
       transmuteTotal: 0,
       transmuteGold: 0,
       transmutePrismatic: 0,
@@ -126,7 +266,8 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
     });
   }
 
-  for (const m of partyMatches || []) {
+  for (const rawMatch of partyMatches || []) {
+    const m = rawMatch.participants?.[0]?.teamDmgRank !== undefined ? rawMatch : annotateMatchPenalties(rawMatch);
     for (const p of m.participants || []) {
       const tp = matchTrackedPlayer(p, index);
       if (!tp || !map.has(tp.riotId)) continue;
@@ -148,6 +289,9 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
       st.totalDamage += dmg;
       st.totalDamageShare += share;
       st.totalDamageTaken += taken;
+      st.penaltyPoints += Number(p.penaltyPoints) || 0;
+      if (p.supportExempt) st.supportExemptCount += 1;
+      if (p.isSupport) st.supportGames += 1;
 
       if (dmg > st.maxDamage) {
         st.maxDamage = dmg;
@@ -193,6 +337,7 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
     const avgAssists = g > 0 ? st.assists / g : 0;
     const kda = st.deaths > 0 ? (st.kills + st.assists) / st.deaths : st.kills + st.assists;
     const winRate = g > 0 ? st.wins / g : 0;
+    const penaltyRate = g > 0 ? st.penaltyPoints / g : 0;
     const topChamps = Array.from(st.champs.values())
       .sort((a, b) => b.games - a.games || b.totalDamage - a.totalDamage)
       .slice(0, 3);
@@ -207,6 +352,7 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
       avgAssists,
       kda,
       winRate,
+      penaltyRate,
       topChamps,
       qualified: g >= threshold,
       rank: null,
@@ -216,6 +362,12 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
   const qualified = all
     .filter((p) => p.qualified)
     .sort((a, b) => {
+      if (sortBy === 'penalty') {
+        if (b.penaltyPoints !== a.penaltyPoints) return b.penaltyPoints - a.penaltyPoints;
+        if (b.penaltyRate !== a.penaltyRate) return b.penaltyRate - a.penaltyRate;
+        if (a.avgDamage !== b.avgDamage) return a.avgDamage - b.avgDamage;
+        return a.order - b.order;
+      }
       if (b.avgDamage !== a.avgDamage) return b.avgDamage - a.avgDamage;
       if (b.winRate !== a.winRate) return b.winRate - a.winRate;
       if (b.games !== a.games) return b.games - a.games;
@@ -229,6 +381,9 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
   const unqualified = all
     .filter((p) => !p.qualified)
     .sort((a, b) => {
+      if (sortBy === 'penalty' && b.penaltyPoints !== a.penaltyPoints) {
+        return b.penaltyPoints - a.penaltyPoints;
+      }
       if (b.games !== a.games) return b.games - a.games;
       if (b.avgDamage !== a.avgDamage) return b.avgDamage - a.avgDamage;
       return a.order - b.order;
@@ -244,12 +399,15 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
   const deathKing = pickMax(playedPool, (p) => p.avgDeaths);
   const tankKing = pickMax(playedPool, (p) => p.avgDamageTaken);
   const singleGameDmg = pickMax(allPlayed, (p) => p.maxDamage);
+  const penaltyCandidate = pickMax(allPlayed, (p) => p.penaltyPoints);
+  const penaltyKing = penaltyCandidate && penaltyCandidate.penaltyPoints > 0 ? penaltyCandidate : null;
   const transmuteCandidate = pickMax(allPlayed, (p) => p.transmuteTotal);
   const transmuteKing = transmuteCandidate && transmuteCandidate.transmuteTotal > 0 ? transmuteCandidate : null;
 
-  const leader = qualified[0] || dmgKing || null;
+  const leader = qualified[0] || (sortBy === 'penalty' ? penaltyKing : dmgKing) || null;
 
   const statLeaders = {
+    maxPenaltyPoints: allPlayed.length ? Math.max(...allPlayed.map((p) => p.penaltyPoints)) : 0,
     maxAvgDamage: allPlayed.length ? Math.max(...allPlayed.map((p) => p.avgDamage)) : 0,
     maxAvgDeaths: allPlayed.length ? Math.max(...allPlayed.map((p) => p.avgDeaths)) : 0,
     maxAvgTaken: allPlayed.length ? Math.max(...allPlayed.map((p) => p.avgDamageTaken)) : 0,
@@ -258,6 +416,7 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
 
   return {
     threshold,
+    sortBy,
     totalPartyMatches: partyMatches.length,
     trackedCount: all.length,
     leader,
@@ -265,6 +424,7 @@ export function computeLolStandings(players, partyMatches, minGamesThreshold = 5
     unqualified,
     allOrdered: [...qualified, ...unqualified],
     awards: {
+      penaltyKing,
       dmgKing,
       deathKing,
       tankKing,
@@ -377,11 +537,13 @@ export function exportLolExcel(period, standings, partyMatches, soloMatches, aug
 
   // Sheet 1: 開黑排名
   const rankRows = [
-    ['排名', 'Riot ID', '資格', '開黑場數', '勝場', '敗場', '勝率', '場均傷害', '傷害佔比', '場均擊殺', '場均死亡', '場均助攻', 'KDA', '場均承傷', '單場最高傷', '質變次數'],
+    ['排名', 'Riot ID', '資格', '低輸出分', 'SUP豁免', '開黑場數', '勝場', '敗場', '勝率', '場均傷害', '傷害佔比', '場均擊殺', '場均死亡', '場均助攻', 'KDA', '場均承傷', '單場最高傷', '質變次數'],
     ...standings.allOrdered.map((p) => [
       p.rank ?? '-',
       p.riotId,
       p.qualified ? '正式' : `未達 ${standings.threshold} 場`,
+      p.penaltyPoints,
+      p.supportExemptCount,
       p.games,
       p.wins,
       p.losses,
@@ -401,7 +563,7 @@ export function exportLolExcel(period, standings, partyMatches, soloMatches, aug
 
   // Helper to flatten match rows for tracked players
   const buildMatchRows = (list) => [
-    ['日期時間', 'Game ID', '時長', '勝負', 'Riot ID', '英雄', '擊殺', '死亡', '助攻', '對英雄傷害', '傷害佔比', '承受傷害', '增幅裝置', '出裝'],
+    ['日期時間', 'Game ID', '時長', '勝負', 'Riot ID', '英雄', '隊內輸出排名', '低輸出分', 'SUP豁免', '擊殺', '死亡', '助攻', '對英雄傷害', '傷害佔比', '承受傷害', '增幅裝置', '出裝'],
     ...list.flatMap((m) =>
       (m.trackedParticipants || []).map((p) => [
         m.dateTime || m.date,
@@ -410,6 +572,9 @@ export function exportLolExcel(period, standings, partyMatches, soloMatches, aug
         p.win ? '勝' : '敗',
         p.canonicalRiotId || p.riotId,
         p.championName,
+        p.teamDmgRank || '',
+        p.penaltyPoints ? '+1' : '0',
+        p.supportExempt ? 'SUP 豁免' : p.isSupport ? 'SUP' : '',
         p.kills,
         p.deaths,
         p.assists,
