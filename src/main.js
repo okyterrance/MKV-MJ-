@@ -207,7 +207,7 @@ function renderHeader() {
   const lolTabs = [
     { id: 'standings', label: '排名' },
     { id: 'party', label: '開黑紀錄' },
-    { id: 'solo', label: '單排紀錄' },
+    { id: 'solo', label: '散排紀錄' },
     { id: 'augments', label: '增幅統計' },
     { id: 'settings', label: '設定' },
   ];
@@ -620,7 +620,7 @@ function bindAppEvents() {
         const created = await api.addLolPlayer(riotId);
         state.lolPlayers.push(created);
         state.newLolRiotId = '';
-        showToast(`已加入「${created.riotId}」`);
+        showToast(`已加入「${created.riotId}」並自動重算全部紀錄`);
       } catch (err) {
         showToast(err.message || '加入失敗', 'error');
       }

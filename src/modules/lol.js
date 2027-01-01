@@ -338,7 +338,7 @@ function renderStandingsTab(state, standings) {
         <h2 class="section-title">計分規則</h2>
       </div>
       <div class="formula-box">
-        <div><strong>低輸出分（越高分越戇鳩 · 2027 年起計）</strong></div>
+        <div><strong>低輸出分（越高分越戇鳩 · 2027 年起計 · 須 ≥ 4 位名單內玩家同隊）</strong></div>
         <ul>
           <li>勝場：隊內輸出最高（第 1 名）-1 分；輸出最低（第 5 名）+1 分</li>
           <li>敗場：隊內輸出最低兩位（第 4、第 5 名）各 +1 分</li>
@@ -426,6 +426,7 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
             .map((m) => {
               const isExpanded = state.lolExpandedMatches.has(m.gameId);
               const friends = m.trackedParticipants || [];
+              const partySize = m.partySize || friends.length;
               const blueTeam = (m.participants || []).filter((p) => p.teamId === 100);
               const redTeam = (m.participants || []).filter((p) => p.teamId === 200);
               const blueWin = blueTeam[0]?.win;
@@ -437,7 +438,7 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
                     <div class="lol-match-meta">
                       <span class="round-date tabular">${escapeHtml(m.dateTime || m.date)}</span>
                       <span class="round-meta tabular">${formatDuration(m.durationSec)}</span>
-                      <span class="round-meta">${friends.length >= 2 ? `${friends.length} 人開黑` : '單排'}</span>
+                      <span class="round-meta">${partySize >= 4 ? `${partySize} 人開黑` : partySize === 1 ? '單排' : `${partySize} 人散排`}</span>
                     </div>
                     <div class="lol-match-actions">
                       <button type="button" class="btn btn-outline btn-sm" data-action="toggle-lol-match" data-game-id="${escapeHtml(m.gameId)}" aria-expanded="${isExpanded}">
@@ -700,11 +701,11 @@ function renderSettingsTab(state, partyCount, soloCount) {
             <div class="detail-stat-val">${escapeHtml(cfg.lastSyncSummary || '—')}</div>
           </div>
           <div>
-            <div class="detail-stat-label">開黑場數</div>
+            <div class="detail-stat-label">開黑場數（≥4人）</div>
             <div class="detail-stat-val tabular">${partyCount}</div>
           </div>
           <div>
-            <div class="detail-stat-label">單排場數</div>
+            <div class="detail-stat-label">散排場數（1–3人）</div>
             <div class="detail-stat-val tabular">${soloCount}</div>
           </div>
         </div>
@@ -737,7 +738,7 @@ export function renderLolView(state) {
   } else if (state.lolTab === 'party') {
     bodyHtml = renderMatchListTab(state, party, index, '開黑紀錄', 'lolPartyPlayer');
   } else if (state.lolTab === 'solo') {
-    bodyHtml = renderMatchListTab(state, solo, index, '單排紀錄', 'lolSoloPlayer');
+    bodyHtml = renderMatchListTab(state, solo, index, '散排紀錄', 'lolSoloPlayer');
   } else if (state.lolTab === 'augments') {
     bodyHtml = renderAugmentsTab(state, augmentStats);
   } else if (state.lolTab === 'settings') {

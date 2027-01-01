@@ -1009,7 +1009,10 @@ app.get('/api/lol/data', requirePinAuth, async (_req, res) => {
 });
 
 app.post('/api/lol/players', requirePinAuth, async (req, res) => {
-  const riotId = String(req.body?.riotId ?? '').trim().slice(0, 80);
+  const riotId = String(req.body?.riotId ?? '')
+    .trim()
+    .replace(/\s*#\s*/g, '#')
+    .slice(0, 80);
   if (!riotId || !riotId.includes('#')) {
     return res.status(400).json({ error: 'INVALID_RIOT_ID', message: '請輸入完整 Riot ID（例：名稱#TAG）。' });
   }
@@ -1018,13 +1021,30 @@ app.post('/api/lol/players', requirePinAuth, async (req, res) => {
     await ensureLolBootstrapped();
     const existingSnap = await db.collection('lol_players').get();
     const existing = existingSnap.docs.map((d) => d.data());
-    if (existing.some((p) => String(p.riotId || '').toLowerCase() === riotId.toLowerCase())) {
+    const targetKey = riotId.toLowerCase();
+    if (existing.some((p) => String(p.riotId || '').trim().replace(/\s*#\s*/g, '#').toLowerCase() === targetKey)) {
       return res.status(409).json({ error: 'DUPLICATE_PLAYER', message: `「${riotId}」已在追蹤名單中。` });
     }
+
+    // Automatically resolve PUUID from already-synced matches if this player appeared before
+    let resolvedPuuid = '';
+    const matchesSnap = await db.collection('lol_matches').get();
+    for (const doc of matchesSnap.docs) {
+      const parts = doc.data().participants || [];
+      for (const part of parts) {
+        const pKey = String(part?.riotId || '').trim().replace(/\s*#\s*/g, '#').toLowerCase();
+        if (pKey === targetKey && part?.puuid) {
+          resolvedPuuid = String(part.puuid).trim();
+          break;
+        }
+      }
+      if (resolvedPuuid) break;
+    }
+
     const nextOrder = existing.reduce((m, p) => Math.max(m, Number(p.order) || 0), 0) + 1;
     const ref = await db.collection('lol_players').add({
       riotId,
-      puuid: '',
+      puuid: resolvedPuuid,
       active: true,
       order: nextOrder,
       createdAt: FieldValue.serverTimestamp(),
@@ -1033,7 +1053,7 @@ app.post('/api/lol/players', requirePinAuth, async (req, res) => {
     res.status(201).json({
       id: ref.id,
       riotId,
-      puuid: '',
+      puuid: resolvedPuuid,
       active: true,
       order: nextOrder,
     });

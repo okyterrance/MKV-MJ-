@@ -186,6 +186,15 @@ export function annotateMatchPenalties(match) {
   return { ...match, participants };
 }
 
+export const MIN_PARTY_PLAYERS = 4;
+
+export function normalizeRiotIdKey(riotId) {
+  return String(riotId || '')
+    .trim()
+    .replace(/\s*#\s*/g, '#')
+    .toLowerCase();
+}
+
 export function buildTrackedIndex(players) {
   const byPuuid = new Map();
   const byRiotId = new Map();
@@ -193,7 +202,8 @@ export function buildTrackedIndex(players) {
     if (p.active === false) continue;
     const rid = String(p.riotId || '').trim();
     if (!rid) continue;
-    byRiotId.set(rid.toLowerCase(), p);
+    const key = normalizeRiotIdKey(rid);
+    if (key) byRiotId.set(key, p);
     if (p.puuid) byPuuid.set(String(p.puuid).trim(), p);
   }
   return { byPuuid, byRiotId };
@@ -204,9 +214,9 @@ export function matchTrackedPlayer(participant, index) {
   if (participant.puuid && index.byPuuid.has(String(participant.puuid).trim())) {
     return index.byPuuid.get(String(participant.puuid).trim());
   }
-  const rid = String(participant.riotId || '').trim().toLowerCase();
-  if (rid && index.byRiotId.has(rid)) {
-    return index.byRiotId.get(rid);
+  const key = normalizeRiotIdKey(participant.riotId);
+  if (key && index.byRiotId.has(key)) {
+    return index.byRiotId.get(key);
   }
   return null;
 }
@@ -224,16 +234,20 @@ export function classifyMatches(matches, players) {
   for (const rawMatch of matches || []) {
     const m = annotateMatchPenalties(rawMatch);
     const tracked = [];
+    const trackedByTeam = { 100: 0, 200: 0 };
     for (const p of m.participants) {
       const tp = matchTrackedPlayer(p, index);
       if (tp) {
         tracked.push({ ...p, canonicalRiotId: tp.riotId });
+        const tid = Number(p.teamId) === 200 ? 200 : 100;
+        trackedByTeam[tid] += 1;
       }
     }
-    if (tracked.length >= 2) {
-      party.push({ ...m, trackedParticipants: tracked });
-    } else if (tracked.length === 1) {
-      solo.push({ ...m, trackedParticipants: tracked });
+    const maxSameTeam = Math.max(trackedByTeam[100], trackedByTeam[200]);
+    if (maxSameTeam >= MIN_PARTY_PLAYERS) {
+      party.push({ ...m, trackedParticipants: tracked, partySize: maxSameTeam });
+    } else if (tracked.length >= 1) {
+      solo.push({ ...m, trackedParticipants: tracked, partySize: maxSameTeam });
     }
   }
 
