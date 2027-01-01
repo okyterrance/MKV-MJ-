@@ -43,4 +43,14 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+  getLolData: () => request('/api/lol/data'),
+  addLolPlayer: (riotId) =>
+    request('/api/lol/players', { method: 'POST', body: JSON.stringify({ riotId }) }),
+  deleteLolPlayer: (id) => request(`/api/lol/players/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  updateLolConfig: (payload) =>
+    request('/api/lol/config', { method: 'PATCH', body: JSON.stringify(payload) }),
+  rotateLolSyncToken: () =>
+    request('/api/lol/config/rotate-token', { method: 'POST' }),
+  deleteLolMatch: (gameId) =>
+    request(`/api/lol/matches/${encodeURIComponent(gameId)}`, { method: 'DELETE' }),
 };

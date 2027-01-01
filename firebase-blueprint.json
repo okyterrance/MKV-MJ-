@@ -79,6 +79,51 @@
         "updatedAt": { "type": "string", "description": "Firestore server timestamp" }
       },
       "required": ["order", "category", "name", "fan", "unit", "remarks", "updatedAt"]
+    },
+    "LolConfig": {
+      "title": "LoL ARAM Mayhem Config",
+      "description": "Server-only configuration and sync token for ARAM: Mayhem stats.",
+      "type": "object",
+      "properties": {
+        "minGamesThreshold": { "type": "number" },
+        "syncToken": { "type": "string", "maxLength": 128 },
+        "lastSyncAt": { "type": "string", "maxLength": 40 },
+        "lastSyncSummary": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "description": "Firestore server timestamp" }
+      },
+      "required": ["minGamesThreshold", "syncToken", "updatedAt"]
+    },
+    "LolPlayer": {
+      "title": "LoL Tracked Player",
+      "description": "A tracked Riot ID and optional resolved PUUID for ARAM: Mayhem sync.",
+      "type": "object",
+      "properties": {
+        "riotId": { "type": "string", "maxLength": 80 },
+        "puuid": { "type": "string", "maxLength": 128 },
+        "active": { "type": "boolean" },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "description": "Firestore server timestamp" },
+        "updatedAt": { "type": "string", "description": "Firestore server timestamp" }
+      },
+      "required": ["riotId", "active", "order", "createdAt", "updatedAt"]
+    },
+    "LolMatch": {
+      "title": "LoL ARAM Mayhem Match",
+      "description": "Deduplicated ARAM: Mayhem (KIWI / queueId 2400) match record with 10-player stats, items, and augments.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "maxLength": 30 },
+        "gameCreation": { "type": "number" },
+        "date": { "type": "string", "maxLength": 10 },
+        "dateTime": { "type": "string", "maxLength": 20 },
+        "year": { "type": "string", "maxLength": 4 },
+        "durationSec": { "type": "number" },
+        "queueId": { "type": "number" },
+        "gameMode": { "type": "string", "maxLength": 30 },
+        "participants": { "type": "array" },
+        "createdAt": { "type": "string", "description": "Firestore server timestamp" }
+      },
+      "required": ["gameId", "gameCreation", "date", "year", "participants", "createdAt"]
     }
   },
   "firestore": {
@@ -101,6 +146,18 @@
     "/fan_rules/{ruleId}": {
       "schema": "FanRule",
       "description": "Server-managed reference mahjong fan scoring table"
+    },
+    "/lol_config/{configId}": {
+      "schema": "LolConfig",
+      "description": "Server-only LoL ARAM Mayhem threshold and LCU sync token configuration"
+    },
+    "/lol_players/{playerId}": {
+      "schema": "LolPlayer",
+      "description": "Server-managed tracked Riot IDs for ARAM Mayhem"
+    },
+    "/lol_matches/{gameId}": {
+      "schema": "LolMatch",
+      "description": "Server-managed deduplicated ARAM Mayhem matches"
     }
   }
 }

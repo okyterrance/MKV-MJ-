@@ -9,3 +9,5 @@ coverage/
 *.d.ts
 *.tsbuildinfo
 *.xlsx
+__pycache__/
+*.pyc

@@ -338,6 +338,237 @@ function round2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 }
 
+const INITIAL_LOL_PLAYERS = [
+  { riotId: 'backstreetnecgaz#後街礫架', order: 1 },
+];
+
+let cachedLolConfig = null;
+let lolBootstrapPromise = null;
+
+function sha256Hex(str) {
+  return crypto.createHash('sha256').update(String(str || ''), 'utf8').digest('hex');
+}
+
+async function ensureLolBootstrapped() {
+  if (lolBootstrapPromise) return lolBootstrapPromise;
+  lolBootstrapPromise = (async () => {
+    const cfgRef = db.collection('lol_config').doc('main');
+    const cfgSnap = await cfgRef.get();
+    if (!cfgSnap.exists) {
+      const syncToken = crypto.randomBytes(24).toString('hex');
+      const cfgData = {
+        minGamesThreshold: 5,
+        syncToken,
+        lastSyncAt: '',
+        lastSyncSummary: '',
+        updatedAt: FieldValue.serverTimestamp(),
+      };
+      await cfgRef.set(cfgData);
+      cachedLolConfig = {
+        minGamesThreshold: 5,
+        syncToken,
+        lastSyncAt: '',
+        lastSyncSummary: '',
+      };
+    } else {
+      const d = cfgSnap.data();
+      let syncToken = String(d.syncToken || '').trim();
+      if (!syncToken) {
+        syncToken = crypto.randomBytes(24).toString('hex');
+        await cfgRef.update({ syncToken, updatedAt: FieldValue.serverTimestamp() });
+      }
+      cachedLolConfig = {
+        minGamesThreshold: Math.max(1, Math.min(100, Math.floor(Number(d.minGamesThreshold ?? 5)))),
+        syncToken,
+        lastSyncAt: String(d.lastSyncAt || ''),
+        lastSyncSummary: String(d.lastSyncSummary || ''),
+      };
+    }
+
+    const playersSnap = await db.collection('lol_players').limit(1).get();
+    if (playersSnap.empty) {
+      for (const p of INITIAL_LOL_PLAYERS) {
+        await db.collection('lol_players').add({
+          riotId: p.riotId,
+          puuid: '',
+          active: true,
+          order: p.order,
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+    }
+
+    return cachedLolConfig;
+  })().catch((err) => {
+    lolBootstrapPromise = null;
+    throw err;
+  });
+  return lolBootstrapPromise;
+}
+
+async function getLolConfig(forceRefresh = false) {
+  if (!cachedLolConfig || forceRefresh) {
+    await ensureLolBootstrapped();
+    if (forceRefresh) {
+      const snap = await db.collection('lol_config').doc('main').get();
+      if (snap.exists) {
+        const d = snap.data();
+        cachedLolConfig = {
+          minGamesThreshold: Math.max(1, Math.min(100, Math.floor(Number(d.minGamesThreshold ?? 5)))),
+          syncToken: String(d.syncToken || ''),
+          lastSyncAt: String(d.lastSyncAt || ''),
+          lastSyncSummary: String(d.lastSyncSummary || ''),
+        };
+      }
+    }
+  }
+  return cachedLolConfig;
+}
+
+async function requirePinOrSyncAuth(req, res, next) {
+  const authHeader = String(req.headers.authorization || '').trim();
+  if (authHeader.toLowerCase().startsWith('bearer ')) {
+    const candidate = authHeader.slice(7).trim();
+    if (candidate) {
+      try {
+        const cfg = await getLolConfig();
+        if (cfg.syncToken && safeEqualHex(sha256Hex(candidate), sha256Hex(cfg.syncToken))) {
+          return next();
+        }
+        const freshCfg = await getLolConfig(true);
+        if (freshCfg.syncToken && safeEqualHex(sha256Hex(candidate), sha256Hex(freshCfg.syncToken))) {
+          return next();
+        }
+        return res.status(401).json({ error: 'INVALID_SYNC_TOKEN', message: 'Sync Token 無效，請重新下載同步檔。' });
+      } catch (err) {
+        console.error('Sync auth error:', err);
+        return res.status(500).json({ error: 'SERVER_ERROR' });
+      }
+    }
+  }
+  return requirePinAuth(req, res, next);
+}
+
+function detectTransmuteMeta(name, rawIsTransmute, rawType) {
+  const n = String(name || '');
+  const lower = n.toLowerCase();
+  const isTransmute =
+    Boolean(rawIsTransmute) || n.includes('質變') || n.includes('质变') || lower.includes('transmute');
+  if (!isTransmute) return { isTransmute: false, transmuteType: '' };
+  const allowed = new Set(['prismatic', 'chaos', 'gold', 'silver', 'other']);
+  if (allowed.has(String(rawType || ''))) {
+    return { isTransmute: true, transmuteType: String(rawType) };
+  }
+  if (n.includes('稜鏡') || n.includes('棱镜') || lower.includes('prismatic')) {
+    return { isTransmute: true, transmuteType: 'prismatic' };
+  }
+  if (n.includes('大混亂') || n.includes('混沌') || lower.includes('chaos')) {
+    return { isTransmute: true, transmuteType: 'chaos' };
+  }
+  if (n.includes('金') || lower.includes('gold')) {
+    return { isTransmute: true, transmuteType: 'gold' };
+  }
+  if (n.includes('銀') || lower.includes('silver')) {
+    return { isTransmute: true, transmuteType: 'silver' };
+  }
+  return { isTransmute: true, transmuteType: 'other' };
+}
+
+function sanitizeLolMatch(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const gameId = String(raw.gameId ?? '').trim();
+  if (!/^\d{1,30}$/.test(gameId)) return null;
+
+  const gameCreation = Math.max(0, Math.floor(Number(raw.gameCreation) || 0));
+  const date = String(raw.date || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const dateTime = String(raw.dateTime || `${date} 00:00`).trim().slice(0, 20);
+  const year = /^\d{4}$/.test(String(raw.year || '')) ? String(raw.year) : date.slice(0, 4);
+  const durationSec = Math.max(0, Math.min(86400, Math.floor(Number(raw.durationSec) || 0)));
+  const queueId = Math.max(0, Math.floor(Number(raw.queueId) || 2400));
+  const gameMode = String(raw.gameMode || 'KIWI').trim().slice(0, 30);
+
+  const rawParticipants = Array.isArray(raw.participants) ? raw.participants.slice(0, 12) : [];
+  if (rawParticipants.length === 0) return null;
+
+  const participants = rawParticipants.map((p) => {
+    const items = Array.isArray(p?.items)
+      ? p.items
+          .slice(0, 6)
+          .map((it) => ({
+            id: Math.max(0, Math.floor(Number(it?.id) || 0)),
+            name: String(it?.name || '').trim().slice(0, 60),
+          }))
+          .filter((it) => it.id > 0)
+      : [];
+
+    const augments = Array.isArray(p?.augments)
+      ? p.augments
+          .slice(0, 6)
+          .map((aug) => {
+            const name = String(aug?.name || '').trim().slice(0, 80);
+            const rarityRaw = String(aug?.rarity || 'silver').toLowerCase();
+            const rarity = ['silver', 'gold', 'prismatic'].includes(rarityRaw) ? rarityRaw : 'silver';
+            const tm = detectTransmuteMeta(name, aug?.isTransmute, aug?.transmuteType);
+            return {
+              id: Math.max(0, Math.floor(Number(aug?.id) || 0)),
+              name: name || `增幅 #${Math.floor(Number(aug?.id) || 0)}`,
+              rarity,
+              isTransmute: tm.isTransmute,
+              transmuteType: tm.transmuteType,
+            };
+          })
+          .filter((aug) => aug.id > 0)
+      : [];
+
+    const dmg = Math.max(0, Math.min(10000000, Math.floor(Number(p?.damageToChampions) || 0)));
+    const rawShare = Number(p?.damageShare);
+    const damageShare =
+      Number.isFinite(rawShare) && rawShare >= 0 && rawShare <= 1
+        ? Math.round(rawShare * 10000) / 10000
+        : 0;
+
+    return {
+      puuid: String(p?.puuid || '').trim().slice(0, 128),
+      riotId: String(p?.riotId || '?').trim().slice(0, 80),
+      teamId: Number(p?.teamId) === 200 ? 200 : 100,
+      win: Boolean(p?.win),
+      championId: Math.max(0, Math.floor(Number(p?.championId) || 0)),
+      championName: String(p?.championName || '?').trim().slice(0, 40),
+      kills: Math.max(0, Math.min(500, Math.floor(Number(p?.kills) || 0))),
+      deaths: Math.max(0, Math.min(500, Math.floor(Number(p?.deaths) || 0))),
+      assists: Math.max(0, Math.min(500, Math.floor(Number(p?.assists) || 0))),
+      damageToChampions: dmg,
+      damageShare,
+      damageTaken: Math.max(0, Math.min(10000000, Math.floor(Number(p?.damageTaken) || 0))),
+      items,
+      augments,
+    };
+  });
+
+  return {
+    gameId,
+    gameCreation,
+    date,
+    dateTime,
+    year,
+    durationSec,
+    queueId,
+    gameMode,
+    participants,
+  };
+}
+
+function getRequestOrigin(req) {
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'mkvillage.com')
+    .split(',')[0]
+    .trim();
+  const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+  const proto = isLocal ? 'http' : 'https';
+  return `${proto}://${host}`;
+}
+
 function sanitizeHandStats(rawStats, allowedPlayers) {
   const clean = {};
   if (!rawStats || typeof rawStats !== 'object') return clean;
@@ -362,6 +593,7 @@ const distDir = path.join(__dirname, 'dist');
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+app.use('/api/lol/sync', express.json({ limit: '4mb' }));
 app.use(express.json({ limit: '64kb' }));
 
 // Health check
@@ -722,6 +954,320 @@ app.patch('/api/seasons/:id', requirePinAuth, async (req, res) => {
     });
   } catch (err) {
     console.error('Update season error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR' });
+  }
+});
+
+// ============================================================================
+// League of Legends (ARAM: Mayhem / KIWI) API
+// ============================================================================
+
+app.get('/api/lol/data', requirePinAuth, async (_req, res) => {
+  try {
+    const config = await getLolConfig(true);
+    const [playersSnap, matchesSnap] = await Promise.all([
+      db.collection('lol_players').get(),
+      db.collection('lol_matches').get(),
+    ]);
+
+    const players = playersSnap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          riotId: String(data.riotId || ''),
+          puuid: String(data.puuid || ''),
+          active: data.active !== false,
+          order: Number(data.order ?? 999),
+        };
+      })
+      .sort((a, b) => a.order - b.order);
+
+    const matches = matchesSnap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          gameId: String(data.gameId || d.id),
+          gameCreation: Number(data.gameCreation || 0),
+          date: String(data.date || ''),
+          dateTime: String(data.dateTime || data.date || ''),
+          year: String(data.year || (data.date ? data.date.slice(0, 4) : '')),
+          durationSec: Number(data.durationSec || 0),
+          queueId: Number(data.queueId || 2400),
+          gameMode: String(data.gameMode || 'KIWI'),
+          participants: Array.isArray(data.participants) ? data.participants : [],
+        };
+      })
+      .sort((a, b) => b.gameCreation - a.gameCreation);
+
+    res.json({ config, players, matches });
+  } catch (err) {
+    console.error('Load LoL data error:', err);
+    res.status(500).json({ error: 'LOAD_FAILED', message: '無法載入英雄聯盟資料。' });
+  }
+});
+
+app.post('/api/lol/players', requirePinAuth, async (req, res) => {
+  const riotId = String(req.body?.riotId ?? '').trim().slice(0, 80);
+  if (!riotId || !riotId.includes('#')) {
+    return res.status(400).json({ error: 'INVALID_RIOT_ID', message: '請輸入完整 Riot ID（例：名稱#TAG）。' });
+  }
+
+  try {
+    await ensureLolBootstrapped();
+    const existingSnap = await db.collection('lol_players').get();
+    const existing = existingSnap.docs.map((d) => d.data());
+    if (existing.some((p) => String(p.riotId || '').toLowerCase() === riotId.toLowerCase())) {
+      return res.status(409).json({ error: 'DUPLICATE_PLAYER', message: `「${riotId}」已在追蹤名單中。` });
+    }
+    const nextOrder = existing.reduce((m, p) => Math.max(m, Number(p.order) || 0), 0) + 1;
+    const ref = await db.collection('lol_players').add({
+      riotId,
+      puuid: '',
+      active: true,
+      order: nextOrder,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    res.status(201).json({
+      id: ref.id,
+      riotId,
+      puuid: '',
+      active: true,
+      order: nextOrder,
+    });
+  } catch (err) {
+    console.error('Add LoL player error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR' });
+  }
+});
+
+app.delete('/api/lol/players/:id', requirePinAuth, async (req, res) => {
+  try {
+    const ref = db.collection('lol_players').doc(req.params.id);
+    const snap = await ref.get();
+    if (!snap.exists) return res.status(404).json({ error: 'NOT_FOUND' });
+    await ref.delete();
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Delete LoL player error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR' });
+  }
+});
+
+app.patch('/api/lol/config', requirePinAuth, async (req, res) => {
+  const minGamesThreshold = Math.floor(Number(req.body?.minGamesThreshold));
+  if (!Number.isFinite(minGamesThreshold) || minGamesThreshold < 1 || minGamesThreshold > 100) {
+    return res.status(400).json({ error: 'INVALID_PARAMS', message: '場數門檻須為 1 至 100 之間。' });
+  }
+  try {
+    const cfg = await getLolConfig(true);
+    await db.collection('lol_config').doc('main').update({
+      minGamesThreshold,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    cachedLolConfig = { ...cfg, minGamesThreshold };
+    res.json({ minGamesThreshold });
+  } catch (err) {
+    console.error('Update LoL config error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR' });
+  }
+});
+
+app.post('/api/lol/config/rotate-token', requirePinAuth, async (_req, res) => {
+  try {
+    const cfg = await getLolConfig(true);
+    const syncToken = crypto.randomBytes(24).toString('hex');
+    await db.collection('lol_config').doc('main').update({
+      syncToken,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    cachedLolConfig = { ...cfg, syncToken };
+    res.json({ syncToken });
+  } catch (err) {
+    console.error('Rotate LoL token error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR' });
+  }
+});
+
+app.delete('/api/lol/matches/:gameId', requirePinAuth, async (req, res) => {
+  const gameId = String(req.params.gameId || '').trim();
+  if (!/^\d{1,30}$/.test(gameId)) return res.status(400).json({ error: 'INVALID_GAME_ID' });
+  try {
+    const ref = db.collection('lol_matches').doc(gameId);
+    const snap = await ref.get();
+    if (!snap.exists) return res.status(404).json({ error: 'NOT_FOUND' });
+    await ref.delete();
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Delete LoL match error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR' });
+  }
+});
+
+// Mac LCU Sync: fetch tracked roster + existing gameIds for fast incremental sync
+app.get('/api/lol/sync/roster', requirePinOrSyncAuth, async (_req, res) => {
+  try {
+    await ensureLolBootstrapped();
+    const [playersSnap, matchesSnap] = await Promise.all([
+      db.collection('lol_players').get(),
+      db.collection('lol_matches').select().get(),
+    ]);
+    const players = playersSnap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          riotId: String(data.riotId || ''),
+          puuid: String(data.puuid || ''),
+          active: data.active !== false,
+          order: Number(data.order ?? 999),
+        };
+      })
+      .filter((p) => p.active)
+      .sort((a, b) => a.order - b.order);
+
+    const existingGameIds = matchesSnap.docs.map((d) => d.id);
+    res.json({ players, existingGameIds });
+  } catch (err) {
+    console.error('LoL sync roster error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR' });
+  }
+});
+
+// Mac LCU Sync: ingest deduplicated ARAM: Mayhem matches + resolved PUUIDs
+app.post('/api/lol/sync', requirePinOrSyncAuth, async (req, res) => {
+  const resolvedPlayers = Array.isArray(req.body?.resolvedPlayers) ? req.body.resolvedPlayers.slice(0, 50) : [];
+  const rawMatches = Array.isArray(req.body?.matches) ? req.body.matches.slice(0, 100) : [];
+
+  try {
+    const cfg = await getLolConfig(true);
+
+    // Update newly resolved PUUIDs on tracked players
+    if (resolvedPlayers.length > 0) {
+      const pBatch = db.batch();
+      let pUpdates = 0;
+      for (const rp of resolvedPlayers) {
+        const docId = String(rp?.id || '').trim();
+        const puuid = String(rp?.puuid || '').trim().slice(0, 128);
+        const riotId = String(rp?.riotId || '').trim().slice(0, 80);
+        if (!docId || !puuid) continue;
+        const ref = db.collection('lol_players').doc(docId);
+        const snap = await ref.get();
+        if (!snap.exists) continue;
+        const patch = { puuid, updatedAt: FieldValue.serverTimestamp() };
+        if (riotId) patch.riotId = riotId;
+        pBatch.update(ref, patch);
+        pUpdates += 1;
+      }
+      if (pUpdates > 0) await pBatch.commit();
+    }
+
+    // Sanitize & deduplicate matches by gameId
+    const sanitizedMap = new Map();
+    for (const rm of rawMatches) {
+      const clean = sanitizeLolMatch(rm);
+      if (clean && !sanitizedMap.has(clean.gameId)) {
+        sanitizedMap.set(clean.gameId, clean);
+      }
+    }
+
+    const candidates = Array.from(sanitizedMap.values());
+    let added = 0;
+    let skipped = 0;
+
+    if (candidates.length > 0) {
+      const refs = candidates.map((m) => db.collection('lol_matches').doc(m.gameId));
+      const existingSnaps = await db.getAll(...refs);
+      const existingSet = new Set(existingSnaps.filter((s) => s.exists).map((s) => s.id));
+
+      const batch = db.batch();
+      for (const m of candidates) {
+        if (existingSet.has(m.gameId)) {
+          skipped += 1;
+          continue;
+        }
+        batch.set(db.collection('lol_matches').doc(m.gameId), {
+          ...m,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        added += 1;
+      }
+      if (added > 0) await batch.commit();
+    }
+
+    const totalSnap = await db.collection('lol_matches').select().get();
+    const totalMatches = totalSnap.size;
+    const nowIso = new Date().toISOString();
+    const summary = added > 0 ? `新增 ${added} 場` : '無新場次';
+
+    await db.collection('lol_config').doc('main').update({
+      lastSyncAt: nowIso,
+      lastSyncSummary: summary,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    cachedLolConfig = { ...cfg, lastSyncAt: nowIso, lastSyncSummary: summary };
+
+    res.json({ ok: true, added, skipped, totalMatches });
+  } catch (err) {
+    console.error('LoL sync ingest error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: '同步寫入失敗。' });
+  }
+});
+
+// Download ready-to-run macOS .command file (single self-contained file)
+app.get('/api/lol/sync-script/command', requirePinAuth, async (req, res) => {
+  try {
+    const cfg = await getLolConfig(true);
+    const origin = getRequestOrigin(req);
+    const pySource = fs.readFileSync(path.join(__dirname, 'scripts', 'sync_lol.py'), 'utf8');
+    const safeUrl = origin.replace(/'/g, '');
+    const safeToken = String(cfg.syncToken || '').replace(/'/g, '');
+
+    const commandBody = [
+      '#!/bin/bash',
+      `export MKV_URL='${safeUrl}'`,
+      `export MKV_SYNC_TOKEN='${safeToken}'`,
+      "python3 - <<'MKV_PY_EOF'",
+      pySource.trimEnd(),
+      'MKV_PY_EOF',
+      'echo ""',
+      'read -n 1 -s -r -p "完成。按任意鍵關閉視窗..."',
+      'echo ""',
+      '',
+    ].join('\n');
+
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="MKV_Sync_LoL.command"');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(commandBody);
+  } catch (err) {
+    console.error('Download sync command error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR' });
+  }
+});
+
+// Serve ready-to-pipe Python sync script for Mac Terminal one-liner
+app.get('/api/lol/sync-script/raw', requirePinOrSyncAuth, async (req, res) => {
+  try {
+    const cfg = await getLolConfig(true);
+    const origin = getRequestOrigin(req);
+    const pySource = fs.readFileSync(path.join(__dirname, 'scripts', 'sync_lol.py'), 'utf8');
+    const patched = pySource
+      .replace(
+        'DEFAULT_MKV_URL = os.environ.get("MKV_URL", "https://mkvillage.com").rstrip("/")',
+        `DEFAULT_MKV_URL = os.environ.get("MKV_URL", ${JSON.stringify(origin)}).rstrip("/")`
+      )
+      .replace(
+        'DEFAULT_SYNC_TOKEN = os.environ.get("MKV_SYNC_TOKEN", "").strip()',
+        `DEFAULT_SYNC_TOKEN = os.environ.get("MKV_SYNC_TOKEN", ${JSON.stringify(String(cfg.syncToken || ''))}).strip()`
+      );
+
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(patched);
+  } catch (err) {
+    console.error('Serve raw sync script error:', err);
     res.status(500).json({ error: 'SERVER_ERROR' });
   }
 });

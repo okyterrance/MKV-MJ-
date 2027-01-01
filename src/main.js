@@ -1,8 +1,9 @@
 import './styles.css';
 import { api } from './api.js';
 import { exportSeasonExcel, round2 } from './scoring.js';
+import { exportLolExcel } from './lolScoring.js';
 import { renderHubView } from './modules/hub.js';
-import { renderLolView } from './modules/lol.js';
+import { renderLolAugmentListHtml, renderLolView } from './modules/lol.js';
 import {
   escapeHtml,
   getSeasonRounds,
@@ -33,6 +34,22 @@ const state = {
   rounds: [],
   fanRules: [],
 
+  // League of Legends (ARAM: Mayhem) state
+  lolTab: 'standings',
+  lolPeriod: 'ALL',
+  lolConfig: { minGamesThreshold: 5, syncToken: '', lastSyncAt: '', lastSyncSummary: '' },
+  lolPlayers: [],
+  lolMatches: [],
+  lolExpandedPlayers: new Set(),
+  lolExpandedMatches: new Set(),
+  lolPartyPlayer: 'ALL',
+  lolSoloPlayer: 'ALL',
+  lolAugScope: 'party',
+  lolAugPlayer: 'ALL',
+  lolAugSearch: '',
+  lolAugRarity: 'ALL',
+  newLolRiotId: '',
+
   // Round logging state (direct fan input + pure hand stats)
   roundDate: new Date().toISOString().slice(0, 10),
   roundNote: '',
@@ -49,6 +66,7 @@ const state = {
 };
 
 let latestMahjongContext = null;
+let latestLolContext = null;
 
 function showToast(text, type = 'info') {
   state.toast = { text, type };
@@ -65,11 +83,15 @@ async function loadLeagueData() {
   state.loadingData = true;
   render();
   try {
-    const data = await api.getData();
+    const [data, lolData] = await Promise.all([api.getData(), api.getLolData()]);
     state.seasons = data.seasons || [];
     state.players = data.players || [];
     state.rounds = data.rounds || [];
     state.fanRules = data.fanRules || [];
+
+    state.lolConfig = lolData.config || { minGamesThreshold: 5, syncToken: '', lastSyncAt: '', lastSyncSummary: '' };
+    state.lolPlayers = lolData.players || [];
+    state.lolMatches = lolData.matches || [];
   } catch (err) {
     if (err.status === 401) {
       state.authenticated = false;
@@ -80,6 +102,22 @@ async function loadLeagueData() {
   } finally {
     state.loadingData = false;
     render();
+  }
+}
+
+async function refreshLolData() {
+  try {
+    const lolData = await api.getLolData();
+    state.lolConfig = lolData.config || state.lolConfig;
+    state.lolPlayers = lolData.players || [];
+    state.lolMatches = lolData.matches || [];
+    render();
+  } catch (err) {
+    if (err.status === 401) {
+      state.authenticated = false;
+      state.activeModule = 'hub';
+      render();
+    }
   }
 }
 
@@ -165,6 +203,14 @@ function renderHeader() {
     { id: 'settings', label: '設定' },
   ];
 
+  const lolTabs = [
+    { id: 'standings', label: '排名' },
+    { id: 'party', label: '開黑紀錄' },
+    { id: 'solo', label: '單排紀錄' },
+    { id: 'augments', label: '增幅統計' },
+    { id: 'settings', label: '設定' },
+  ];
+
   return `
     <header class="site-header">
       <div class="container header-inner">
@@ -202,7 +248,27 @@ function renderHeader() {
           </div>
         </nav>
       `
-          : ''
+          : state.activeModule === 'lol'
+            ? `
+        <nav class="nav-bar" aria-label="英雄聯盟導覽">
+          <div class="container">
+            <ul class="nav-list">
+              ${lolTabs
+                .map(
+                  (t) => `
+                <li>
+                  <button type="button" class="nav-tab ${state.lolTab === t.id ? 'is-active' : ''}" data-action="switch-lol-tab" data-tab="${t.id}">
+                    ${t.label}
+                  </button>
+                </li>
+              `
+                )
+                .join('')}
+            </ul>
+          </div>
+        </nav>
+      `
+            : ''
       }
     </header>
   `;
@@ -225,13 +291,16 @@ function render() {
 
   let bodyHtml = '';
   latestMahjongContext = null;
+  latestLolContext = null;
 
   if (state.loadingData && state.seasons.length === 0) {
     bodyHtml = `<main class="main-content"><div class="container"><div class="editorial-card">載入中...</div></div></main>`;
   } else if (state.activeModule === 'hub') {
     bodyHtml = renderHubView();
   } else if (state.activeModule === 'lol') {
-    bodyHtml = renderLolView();
+    const lol = renderLolView(state);
+    latestLolContext = lol;
+    bodyHtml = lol.html;
   } else {
     const mj = renderMahjongView(state);
     latestMahjongContext = mj;
@@ -319,10 +388,77 @@ function bindAppEvents() {
       state.activeModule = btn.dataset.module;
       render();
       window.scrollTo({ top: 0 });
+      if (state.activeModule === 'lol') {
+        refreshLolData();
+      }
     } else if (action === 'switch-mj-tab') {
       state.mahjongTab = btn.dataset.tab;
       render();
       window.scrollTo({ top: 0 });
+    } else if (action === 'switch-lol-tab') {
+      state.lolTab = btn.dataset.tab;
+      render();
+      window.scrollTo({ top: 0 });
+    } else if (action === 'switch-lol-period') {
+      state.lolPeriod = btn.dataset.period;
+      state.lolExpandedPlayers.clear();
+      state.lolExpandedMatches.clear();
+      render();
+    } else if (action === 'switch-lol-aug-scope') {
+      state.lolAugScope = btn.dataset.scope;
+      render();
+    } else if (action === 'toggle-lol-player') {
+      const rid = btn.dataset.riotId;
+      if (state.lolExpandedPlayers.has(rid)) state.lolExpandedPlayers.delete(rid);
+      else state.lolExpandedPlayers.add(rid);
+      render();
+    } else if (action === 'toggle-lol-match') {
+      const gid = btn.dataset.gameId;
+      if (state.lolExpandedMatches.has(gid)) state.lolExpandedMatches.delete(gid);
+      else state.lolExpandedMatches.add(gid);
+      render();
+    } else if (action === 'select-lol-aug-rarity') {
+      state.lolAugRarity = btn.dataset.rarity;
+      render();
+    } else if (action === 'export-lol-excel') {
+      if (!latestLolContext) return;
+      exportLolExcel(
+        state.lolPeriod,
+        latestLolContext.standings,
+        latestLolContext.party,
+        latestLolContext.solo,
+        latestLolContext.augmentStats
+      );
+      const label = state.lolPeriod === 'ALL' ? 'All' : state.lolPeriod;
+      showToast(`已匯出 MK_Village_LoL_${label}.xlsx`);
+    } else if (action === 'delete-lol-player') {
+      if (!window.confirm('確定從追蹤名單移除此 Riot ID？')) return;
+      try {
+        await api.deleteLolPlayer(btn.dataset.playerId);
+        state.lolPlayers = state.lolPlayers.filter((p) => p.id !== btn.dataset.playerId);
+        showToast('已移除追蹤玩家');
+      } catch (err) {
+        showToast(err.message || '移除失敗', 'error');
+      }
+    } else if (action === 'copy-lol-sync-cmd') {
+      const origin = btn.dataset.origin || window.location.origin;
+      const token = state.lolConfig?.syncToken || '';
+      const cmd = `curl -sSL -H "Authorization: Bearer ${token}" "${origin}/api/lol/sync-script/raw" | python3 -`;
+      try {
+        await navigator.clipboard.writeText(cmd);
+        showToast('已複製終端機同步指令');
+      } catch {
+        window.prompt('複製以下指令貼到 Mac 終端機執行：', cmd);
+      }
+    } else if (action === 'rotate-lol-token') {
+      if (!window.confirm('重設 Token 後，舊同步檔會失效，確定繼續？')) return;
+      try {
+        const res = await api.rotateLolSyncToken();
+        state.lolConfig = { ...state.lolConfig, syncToken: res.syncToken };
+        showToast('Sync Token 已重設，請重新下載同步檔');
+      } catch (err) {
+        showToast(err.message || '重設失敗', 'error');
+      }
     } else if (action === 'switch-season') {
       state.activeSeasonId = btn.dataset.season;
       state.selectedRoundPlayers = [];
@@ -443,6 +579,63 @@ function bindAppEvents() {
     filterSel.onchange = (e) => {
       state.roundFilterPlayer = e.target.value;
       render();
+    };
+  }
+
+  appEl.querySelectorAll('[data-action="filter-lol-player"]').forEach((sel) => {
+    sel.onchange = (e) => {
+      const key = e.target.dataset.filterKey;
+      if (key) {
+        state[key] = e.target.value;
+        render();
+      }
+    };
+  });
+
+  const lolAugSearch = document.getElementById('lol-aug-search-input');
+  if (lolAugSearch) {
+    lolAugSearch.oninput = (e) => {
+      state.lolAugSearch = e.target.value;
+      const listEl = document.getElementById('lol-aug-list-container');
+      if (listEl && latestLolContext) {
+        listEl.innerHTML = renderLolAugmentListHtml(state, latestLolContext.augmentStats.augments);
+      }
+    };
+  }
+
+  const newLolRiotIdEl = document.getElementById('new-lol-riot-id');
+  if (newLolRiotIdEl) newLolRiotIdEl.oninput = (e) => (state.newLolRiotId = e.target.value);
+
+  const addLolPlayerForm = document.getElementById('add-lol-player-form');
+  if (addLolPlayerForm) {
+    addLolPlayerForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const riotId = state.newLolRiotId.trim();
+      if (!riotId) return;
+      try {
+        const created = await api.addLolPlayer(riotId);
+        state.lolPlayers.push(created);
+        state.newLolRiotId = '';
+        showToast(`已加入「${created.riotId}」`);
+      } catch (err) {
+        showToast(err.message || '加入失敗', 'error');
+      }
+    };
+  }
+
+  const lolConfigForm = document.getElementById('lol-config-form');
+  if (lolConfigForm) {
+    lolConfigForm.onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const updated = await api.updateLolConfig({
+          minGamesThreshold: Number(e.target.minGamesThreshold.value),
+        });
+        state.lolConfig = { ...state.lolConfig, ...updated };
+        showToast('排名門檻已更新');
+      } catch (err) {
+        showToast(err.message || '更新失敗', 'error');
+      }
     };
   }
 

@@ -1227,6 +1227,300 @@ button {
 }
 
 /* ==========================================================================
+   League of Legends (ARAM: Mayhem) Module — Same Warm Editorial System
+   ========================================================================== */
+.lol-empty-row,
+.lol-divider-row {
+  padding: 12px 24px;
+  font-size: 13px;
+  color: var(--text-tertiary);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.lol-divider-row {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-top: 1px solid var(--border-strong);
+}
+
+.lol-awards-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.lol-award-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lol-award-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+
+.lol-award-player {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.lol-award-val {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.lol-match-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lol-match-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--text-primary);
+}
+
+.lol-match-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 22px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.lol-match-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.lol-match-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.lol-team-block + .lol-team-block {
+  border-top: 2px solid var(--border-strong);
+}
+
+.lol-team-label {
+  padding: 8px 22px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  background: var(--bg-page);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.lol-team-label.is-win {
+  color: var(--tone-positive);
+}
+
+.lol-team-label.is-loss {
+  color: var(--tone-negative);
+}
+
+.lol-player-row {
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lol-player-row:last-child {
+  border-bottom: none;
+}
+
+.lol-player-row.is-tracked {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.lol-player-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.lol-player-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lol-wl-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: var(--radius);
+}
+
+.lol-wl-badge.is-win {
+  background: var(--text-primary);
+  color: var(--text-on-dark);
+}
+
+.lol-wl-badge.is-loss {
+  background: var(--tone-negative-bg);
+  color: var(--tone-negative);
+  border: 1px solid rgba(140, 52, 36, 0.28);
+}
+
+.lol-champ-name {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lol-riot-id {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.lol-player-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.lol-metric-kda {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lol-metric-dmg strong {
+  color: var(--text-primary);
+}
+
+.lol-player-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lol-aug-list,
+.lol-item-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lol-aug-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.lol-aug-tier {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: var(--radius);
+  letter-spacing: 0.04em;
+}
+
+.lol-aug-tag.is-silver .lol-aug-tier {
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}
+
+.lol-aug-tag.is-gold {
+  border-color: #c28e48;
+  background: #fdf8ef;
+}
+
+.lol-aug-tag.is-gold .lol-aug-tier {
+  background: #b0762c;
+  color: #ffffff;
+}
+
+.lol-aug-tag.is-prismatic {
+  border-color: var(--accent);
+  background: #f9efe4;
+}
+
+.lol-aug-tag.is-prismatic .lol-aug-tier {
+  background: var(--text-primary);
+  color: var(--accent-light-on-dark);
+}
+
+/* Highlight Transmute (質變) distinctly within the warm bronze palette */
+.lol-aug-tag.is-transmute {
+  background: var(--accent);
+  border-color: var(--accent-hover);
+  color: #ffffff;
+}
+
+.lol-aug-tag.is-transmute .lol-aug-tier {
+  background: var(--text-primary);
+  color: #faf8f5;
+}
+
+.lol-item-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.lol-aug-stat-val {
+  white-space: nowrap;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.lol-muted {
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
+/* ==========================================================================
    iOS & Mobile Breakpoints — Strictly Zero Horizontal Overflow
    ========================================================================== */
 @media (max-width: 820px) {
@@ -1234,6 +1528,10 @@ button {
   .form-grid,
   .score-cards-grid {
     grid-template-columns: 1fr;
+  }
+
+  .lol-awards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .kpi-rail {
@@ -1308,14 +1606,23 @@ button {
   .ledger-detail,
   .round-item,
   .fan-row,
-  .formula-box {
+  .formula-box,
+  .lol-match-head,
+  .lol-team-label,
+  .lol-player-row,
+  .lol-empty-row,
+  .lol-divider-row {
     padding-inline: 16px;
   }
 }
 
 @media (max-width: 430px) {
   .nav-list {
-    gap: 0 20px;
+    gap: 0 18px;
+  }
+
+  .lol-awards-grid {
+    grid-template-columns: 1fr;
   }
 
   .fan-input {
