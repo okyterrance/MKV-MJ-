@@ -35,18 +35,32 @@
 2. 貼上以下程式碼並部署：
 
 ```javascript
+const ORIGIN = 'https://mkv-mj-league-380215696575.asia-south1.run.app';
+
 export default {
   async fetch(request) {
-    const url = new URL(request.url);
-    const target = new URL('https://mkv-mj-league-380215696575.asia-south1.run.app');
-    target.pathname = url.pathname;
-    target.search = url.search;
-    return fetch(new Request(target.toString(), {
+    const incomingUrl = new URL(request.url);
+    const targetUrl = new URL(ORIGIN);
+    targetUrl.pathname = incomingUrl.pathname;
+    targetUrl.search = incomingUrl.search;
+
+    const headers = new Headers(request.headers);
+    headers.set('Host', targetUrl.host);
+    headers.set('X-Forwarded-Host', incomingUrl.host);
+    headers.set('X-Forwarded-Proto', 'https');
+
+    const upstreamRes = await fetch(targetUrl.toString(), {
       method: request.method,
-      headers: request.headers,
+      headers,
       body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.body,
       redirect: 'manual',
-    }));
+    });
+
+    return new Response(upstreamRes.body, {
+      status: upstreamRes.status,
+      statusText: upstreamRes.statusText,
+      headers: upstreamRes.headers,
+    });
   },
 };
 ```
