@@ -98,6 +98,7 @@ const state = {
   lolConfig: { minGamesThreshold: 5, syncToken: '', lastSyncAt: '', lastSyncSummary: '' },
   lolPlayers: [],
   lolMatches: [],
+  lolAssets: { items: {}, augments: {} },
   lolSelectedPlayer: '',
   lolExpandedPlayers: new Set(),
   lolExpandedMatches: new Set(),
@@ -211,6 +212,7 @@ async function loadLeagueData() {
     state.lolConfig = lolData.config || { minGamesThreshold: 5, syncToken: '', lastSyncAt: '', lastSyncSummary: '' };
     state.lolPlayers = lolData.players || [];
     state.lolMatches = lolData.matches || [];
+    state.lolAssets = lolData.assets || state.lolAssets;
     persistRoute();
     pendingViewTransition = 'module';
   } catch (err) {
@@ -232,6 +234,7 @@ async function refreshLolData() {
     state.lolConfig = lolData.config || state.lolConfig;
     state.lolPlayers = lolData.players || [];
     state.lolMatches = lolData.matches || [];
+    state.lolAssets = lolData.assets || state.lolAssets;
     render();
   } catch (err) {
     if (err.status === 401) {
@@ -252,6 +255,7 @@ async function refreshActiveModuleData() {
       state.lolConfig = lolData.config || state.lolConfig;
       state.lolPlayers = lolData.players || [];
       state.lolMatches = lolData.matches || [];
+      state.lolAssets = lolData.assets || state.lolAssets;
     } else if (state.activeModule === 'mahjong') {
       const data = await api.getData();
       state.seasons = data.seasons || [];

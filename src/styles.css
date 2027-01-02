@@ -552,13 +552,13 @@ button {
 
 .hero-awards-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr));
-  gap: 18px 20px;
-  align-items: end;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px 20px;
+  align-items: start;
 }
 
 .hero-records-rail {
-  margin-top: 22px;
+  margin-top: 20px;
   padding-top: 18px;
   border-top: 1px solid var(--border-dark);
 }
@@ -567,10 +567,18 @@ button {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px 20px;
+  align-items: start;
+}
+
+.hero-awards-grid > .kpi-item:last-child,
+.hero-records-grid > .kpi-item:last-child {
+  text-align: right;
 }
 
 .kpi-item {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .kpi-label {
@@ -579,20 +587,34 @@ button {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-on-dark-muted);
-  margin-bottom: 5px;
-  line-height: 1.2;
+  height: 22px;
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: 6px;
+  line-height: 1.1;
+}
+
+.hero-awards-grid > .kpi-item:last-child .kpi-label,
+.hero-records-grid > .kpi-item:last-child .kpi-label {
+  justify-content: flex-end;
 }
 
 .kpi-value {
   font-family: var(--font-serif);
-  font-size: clamp(20px, 2.3vw, 26px);
+  font-size: clamp(18px, 1.9vw, 23px);
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   line-height: 1.15;
+  min-height: 28px;
+  display: flex;
+  align-items: baseline;
   color: var(--text-on-dark);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.hero-awards-grid > .kpi-item:last-child .kpi-value,
+.hero-records-grid > .kpi-item:last-child .kpi-value {
+  justify-content: flex-end;
 }
 
 .kpi-value.is-highlight {
@@ -600,7 +622,7 @@ button {
 }
 
 .kpi-sub {
-  margin-top: 4px;
+  margin-top: 5px;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-on-dark-muted);
@@ -609,26 +631,22 @@ button {
   text-overflow: ellipsis;
 }
 
-/* Featured 弱者 spotlight in Hero Row 1 — noticeably larger */
+/* Featured 弱者 spotlight in Hero Row 1 — bolder & larger while locked to the same baseline */
 .hero-award-item.is-featured .kpi-label {
-  font-size: clamp(16px, 2vw, 20px);
+  font-size: 15px;
   font-weight: 800;
   letter-spacing: 0.04em;
   color: var(--accent-light-on-dark);
-  margin-bottom: 6px;
 }
 
 .hero-award-item.is-featured .kpi-value {
-  font-size: clamp(24px, 2.9vw, 34px);
+  font-size: clamp(20px, 2.15vw, 26px);
   color: var(--accent-light-on-dark);
-  white-space: nowrap;
-  overflow: visible;
-  text-overflow: clip;
 }
 
 .hero-award-item.is-featured .kpi-sub {
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 800;
   color: var(--text-on-dark);
 }
 
@@ -781,7 +799,7 @@ button {
   grid-template-columns: 36px minmax(0, 1fr) 76px 96px;
   gap: 10px;
   align-items: center;
-  padding: 13px 10px;
+  padding: 13px 0;
 }
 
 .lol-rank-head {
@@ -1714,15 +1732,37 @@ button {
 .lol-aug-tag {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 11px;
-  font-size: 12px;
+  gap: 6px;
+  padding: 3px 11px 3px 4px;
+  font-size: 12.5px;
   font-weight: 700;
   line-height: 1.2;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--text-primary);
+}
+
+.lol-aug-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  padding: 2px;
+  object-fit: contain;
+  flex-shrink: 0;
+  background: #53463b;
+}
+
+.lol-aug-tag.is-gold .lol-aug-icon {
+  background: #9e632b;
+}
+
+.lol-aug-tag.is-prismatic .lol-aug-icon {
+  background: #1c1611;
+}
+
+.lol-aug-tag.is-transmute .lol-aug-icon {
+  background: #1c1611;
 }
 
 .lol-aug-tier {
@@ -1774,7 +1814,8 @@ button {
 .lol-item-tag {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
@@ -1782,6 +1823,15 @@ button {
   background: var(--bg-subtle);
   border: 1px solid var(--border);
   border-radius: 999px;
+}
+
+.lol-item-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(28, 22, 17, 0.14);
 }
 
 .lol-item-tag.is-support-item {
@@ -1959,6 +2009,18 @@ button {
   .hero-records-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px 16px;
+  }
+
+  .hero-awards-grid > .kpi-item:last-child,
+  .hero-records-grid > .kpi-item:last-child {
+    text-align: left;
+  }
+
+  .hero-awards-grid > .kpi-item:last-child .kpi-label,
+  .hero-records-grid > .kpi-item:last-child .kpi-label,
+  .hero-awards-grid > .kpi-item:last-child .kpi-value,
+  .hero-records-grid > .kpi-item:last-child .kpi-value {
+    justify-content: flex-start;
   }
 
   .player-kpi-grid {

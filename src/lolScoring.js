@@ -107,13 +107,28 @@ export function countSupportItems(participant) {
   return count;
 }
 
+export function hasProteinShakeAugment(participant) {
+  const augments = Array.isArray(participant?.augments) ? participant.augments : [];
+  return augments.some((aug) => {
+    const name = String(aug?.name || '');
+    const lower = name.toLowerCase();
+    return (
+      name.includes('蛋白飲') ||
+      name.includes('蛋白饮') ||
+      name.includes('蛋白奶昔') ||
+      lower.includes('protein shake')
+    );
+  });
+}
+
 /**
- * Low-damage penalty rule per team:
- * - Win: highest-damage 1 player on the team gets -1 point;
+ * Weakness score rule per team:
+ * - Games under 8:00 (<= 7:59) are excluded from weakness scoring.
+ * - Win: highest-damage 1 player on the team gets -1 point (floored at -3);
  *        lowest-damage 1 player on the team gets +1 point.
  * - Loss: lowest-damage 2 players on the team get +1 point.
- * - Support exemption: a player with >= 3 Support items is exempt from +1 (0 points),
- *   and the penalty does NOT shift upward to the 3rd/4th place player.
+ * - Support exemption: >= 2 Support items OR picked Protein Shake (蛋白飲) augment
+ *   exempts from +1 (0 points), without shifting upward to the next rank.
  */
 export const SUPPORT_ITEM_MIN_COUNT = 2;
 export const MIN_SCORING_DURATION_SEC = 480; // 8:00; games <= 7:59 are excluded from weakness scoring
@@ -152,7 +167,8 @@ export function annotateMatchPenalties(match) {
 
     for (const { p, idx } of members) {
       const supportItemCount = countSupportItems(p);
-      const isSupport = supportItemCount >= SUPPORT_ITEM_MIN_COUNT;
+      const hasProteinShake = hasProteinShakeAugment(p);
+      const isSupport = supportItemCount >= SUPPORT_ITEM_MIN_COUNT || hasProteinShake;
       const dmg = Number(p.damageToChampions) || 0;
       const isTopDmgWin = !shortGameUnscored && teamWon && descSorted.length > 1 && dmg === topDmg;
       const inBottomSlot = !shortGameUnscored && ascSorted.length > 0 && dmg <= cutoffDmg && !isTopDmgWin;

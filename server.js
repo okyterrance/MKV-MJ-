@@ -977,13 +977,86 @@ app.patch('/api/seasons/:id', requirePinAuth, async (req, res) => {
 // ============================================================================
 // League of Legends (ARAM: Mayhem / KIWI) API
 // ============================================================================
+const CDRAGON_BASE = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/';
+let cachedLolAssets = null;
+let cachedLolAssetsAt = 0;
+let lolAssetsPromise = null;
+const LOL_ASSETS_TTL_MS = 12 * 60 * 60 * 1000;
+
+function toCdragonUrl(rawPath) {
+  const p = String(rawPath || '').trim();
+  if (!p) return '';
+  const rel = p.replace(/^\/lol-game-data\/assets\//i, '').replace(/^\/+/, '').toLowerCase();
+  return rel ? `${CDRAGON_BASE}${rel}` : '';
+}
+
+async function getLolAssetIcons() {
+  const now = Date.now();
+  if (cachedLolAssets && now - cachedLolAssetsAt < LOL_ASSETS_TTL_MS) {
+    return cachedLolAssets;
+  }
+  if (lolAssetsPromise) return lolAssetsPromise;
+
+  lolAssetsPromise = (async () => {
+    const items = {};
+    const augments = {};
+    const fetchJson = async (url) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      try {
+        const res = await fetch(url, {
+          signal: controller.signal,
+          headers: { 'User-Agent': 'MKV-LoL-Assets/1.0' },
+        });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    const [itemsData, augsData] = await Promise.all([
+      fetchJson(`${CDRAGON_BASE}v1/items.json`),
+      fetchJson(`${CDRAGON_BASE}v1/cherry-augments.json`),
+    ]);
+
+    if (Array.isArray(itemsData)) {
+      for (const it of itemsData) {
+        const id = Math.floor(Number(it?.id) || 0);
+        const url = toCdragonUrl(it?.iconPath);
+        if (id > 0 && url) items[String(id)] = url;
+      }
+    }
+
+    if (Array.isArray(augsData)) {
+      for (const aug of augsData) {
+        const id = Math.floor(Number(aug?.id) || 0);
+        const url = toCdragonUrl(aug?.augmentSmallIconPath || aug?.augmentLargeIconPath);
+        if (id > 0 && url) augments[String(id)] = url;
+      }
+    }
+
+    if (Object.keys(items).length > 0 || Object.keys(augments).length > 0) {
+      cachedLolAssets = { items, augments };
+      cachedLolAssetsAt = Date.now();
+    }
+    return cachedLolAssets || { items, augments };
+  })().finally(() => {
+    lolAssetsPromise = null;
+  });
+
+  return lolAssetsPromise;
+}
 
 app.get('/api/lol/data', requirePinAuth, async (_req, res) => {
   try {
-    const config = await getLolConfig(true);
-    const [playersSnap, matchesSnap] = await Promise.all([
+    const [config, playersSnap, matchesSnap, allAssets] = await Promise.all([
+      getLolConfig(true),
       db.collection('lol_players').get(),
       db.collection('lol_matches').get(),
+      getLolAssetIcons().catch(() => ({ items: {}, augments: {} })),
     ]);
 
     const players = playersSnap.docs
@@ -1017,7 +1090,26 @@ app.get('/api/lol/data', requirePinAuth, async (_req, res) => {
       .filter((m) => m.date >= '2027-01-01')
       .sort((a, b) => b.gameCreation - a.gameCreation);
 
-    res.json({ config, players, matches });
+    // Send only icon URLs actually referenced by returned matches to keep payload compact
+    const usedItems = {};
+    const usedAugments = {};
+    for (const m of matches) {
+      for (const p of m.participants) {
+        for (const it of p.items || []) {
+          const k = String(it.id || '');
+          const baseK = String(Math.floor(Number(it.id) || 0) % 10000);
+          const url = allAssets.items[k] || allAssets.items[baseK];
+          if (k && url) usedItems[k] = url;
+        }
+        for (const aug of p.augments || []) {
+          const k = String(aug.id || '');
+          const url = allAssets.augments[k];
+          if (k && url) usedAugments[k] = url;
+        }
+      }
+    }
+
+    res.json({ config, players, matches, assets: { items: usedItems, augments: usedAugments } });
   } catch (err) {
     console.error('Load LoL data error:', err);
     res.status(500).json({ error: 'LOAD_FAILED', message: '無法載入英雄聯盟資料。' });

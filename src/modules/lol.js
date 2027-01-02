@@ -59,36 +59,48 @@ function renderWinRatePill(winRate, hasGames = true) {
   return `<span class="metric-pill ${cls} tabular">${formatPct1(winRate)}</span>`;
 }
 
-function renderAugmentTags(augments) {
+function renderAugmentTag(aug, assets) {
+  const isTm = isTransmuteAugment(aug);
+  const r = aug.rarity === 'prismatic' ? 'prismatic' : aug.rarity === 'gold' ? 'gold' : 'silver';
+  const iconUrl = assets?.augments?.[String(aug.id || '')] || '';
+  const iconHtml = iconUrl
+    ? `<img class="lol-aug-icon" src="${escapeHtml(iconUrl)}" alt="" loading="lazy" onerror="this.remove()" />`
+    : '';
+  return `
+    <span class="lol-aug-tag is-${r} ${isTm ? 'is-transmute' : ''}">
+      ${iconHtml}
+      <span class="lol-aug-tier">${rarityLabel(r)}</span>
+      <span>${escapeHtml(aug.name)}</span>
+    </span>
+  `;
+}
+
+function renderAugmentTags(augments, assets) {
   if (!augments || augments.length === 0) {
     return `<span class="lol-muted">—</span>`;
   }
   return `
     <div class="lol-aug-list">
-      ${augments
-        .map((aug) => {
-          const isTm = isTransmuteAugment(aug);
-          const r = aug.rarity === 'prismatic' ? 'prismatic' : aug.rarity === 'gold' ? 'gold' : 'silver';
-          return `
-            <span class="lol-aug-tag is-${r} ${isTm ? 'is-transmute' : ''}">
-              <span class="lol-aug-tier">${rarityLabel(r)}</span>
-              <span>${escapeHtml(aug.name)}</span>
-            </span>
-          `;
-        })
-        .join('')}
+      ${augments.map((aug) => renderAugmentTag(aug, assets)).join('')}
     </div>
   `;
 }
 
-function renderItemTags(items) {
+function renderItemTags(items, assets) {
   if (!items || items.length === 0) return '';
   return `
     <div class="lol-item-list">
       ${items
         .map((it) => {
           const sup = isSupportItem(it);
-          return `<span class="lol-item-tag ${sup ? 'is-support-item' : ''}">${escapeHtml(it.name)}</span>`;
+          const iconUrl =
+            assets?.items?.[String(it.id || '')] ||
+            assets?.items?.[String(Math.floor(Number(it.id) || 0) % 10000)] ||
+            '';
+          const iconHtml = iconUrl
+            ? `<img class="lol-item-icon" src="${escapeHtml(iconUrl)}" alt="" loading="lazy" onerror="this.remove()" />`
+            : '';
+          return `<span class="lol-item-tag ${sup ? 'is-support-item' : ''}">${iconHtml}<span>${escapeHtml(it.name)}</span></span>`;
         })
         .join('')}
     </div>
@@ -245,7 +257,7 @@ function renderDamageTrendSvg(history, avgDamage) {
   `;
 }
 
-function renderPlayerDetailView(player, allPlayers) {
+function renderPlayerDetailView(player, allPlayers, assets) {
   const scoreTone = player.penaltyPoints > 0 ? 'val-neg' : player.penaltyPoints < 0 ? 'val-pos' : '';
   const topAugs = (player.personalAugments || []).slice(0, 15);
   const topChamps = (player.champStats || []).slice(0, 12);
@@ -352,22 +364,18 @@ function renderPlayerDetailView(player, allPlayers) {
             <div class="align-right">場均傷害</div>
           </div>
           ${topAugs
-            .map((a) => {
-              const r = a.rarity === 'prismatic' ? 'prismatic' : a.rarity === 'gold' ? 'gold' : 'silver';
-              return `
+            .map(
+              (a) => `
                 <div class="pub-row pub-cols-aug">
                   <div style="min-width:0;">
-                    <span class="lol-aug-tag is-${r} ${a.isTransmute ? 'is-transmute' : ''}">
-                      <span class="lol-aug-tier">${rarityLabel(r)}</span>
-                      <span>${escapeHtml(a.name)}</span>
-                    </span>
+                    ${renderAugmentTag(a, assets)}
                   </div>
                   <div class="align-right tabular" style="font-weight:800;">${a.picks}</div>
                   <div class="align-center">${renderWinRatePill(a.winRate, a.picks > 0)}</div>
                   <div class="align-right tabular" style="font-weight:700;">${formatNumber(a.avgDamage)}</div>
                 </div>
-              `;
-            })
+              `
+            )
             .join('')}
         </div>
       `
@@ -475,7 +483,7 @@ function renderStandingsTab(state, standings) {
   if (selectedId) {
     const target = standings.allOrdered.find((p) => p.riotId === selectedId);
     if (target) {
-      return renderPlayerDetailView(target, standings.allOrdered);
+      return renderPlayerDetailView(target, standings.allOrdered, state.lolAssets);
     }
   }
 
@@ -520,17 +528,17 @@ function renderStandingsTab(state, standings) {
   `;
 }
 
-function renderParticipantRow(p, isTracked, shortGameUnscored = false) {
+function renderParticipantRow(p, isTracked, hideScoreBadges = false, assets = null) {
   const winCls = p.win ? 'is-win' : 'is-loss';
   const kdaText = `${p.kills} / ${p.deaths} / ${p.assists}`;
-  const penaltyBadge = shortGameUnscored
+  const penaltyBadge = hideScoreBadges
     ? ''
     : p.penaltyPoints > 0
       ? `<span class="lol-penalty-badge tabular">+1 分</span>`
       : p.penaltyPoints < 0
         ? `<span class="lol-carry-badge tabular">-1 分</span>`
         : '';
-  const supBadge = shortGameUnscored
+  const supBadge = hideScoreBadges
     ? ''
     : p.supportExempt
       ? `<span class="lol-sup-badge is-exempt">SUP 豁免</span>`
@@ -555,14 +563,16 @@ function renderParticipantRow(p, isTracked, shortGameUnscored = false) {
         </div>
       </div>
       <div class="lol-player-extras">
-        ${renderAugmentTags(p.augments)}
-        ${renderItemTags(p.items)}
+        ${renderAugmentTags(p.augments, assets)}
+        ${renderItemTags(p.items, assets)}
       </div>
     </div>
   `;
 }
 
 function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
+  const isSoloTab = filterKey === 'lolSoloPlayer';
+  const assets = state.lolAssets;
   const filterVal = state[filterKey] || 'ALL';
   const filtered =
     filterVal === 'ALL'
@@ -605,6 +615,7 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
               const redTeam = (m.participants || []).filter((p) => p.teamId === 200);
               const blueWin = blueTeam[0]?.win;
               const redWin = redTeam[0]?.win;
+              const hideScoreBadges = isSoloTab || Boolean(m.shortGameUnscored);
 
               return `
                 <article class="lol-match-card">
@@ -613,7 +624,7 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
                       <span class="round-date tabular">${escapeHtml(m.dateTime || m.date)}</span>
                       <span class="round-meta tabular">${formatDuration(m.durationSec)}</span>
                       <span class="round-meta">${partySize >= 4 ? `${partySize} 人開黑` : partySize === 1 ? '單排' : `${partySize} 人散排`}</span>
-                      ${m.shortGameUnscored ? `<span class="lol-unscored-badge">未滿 8:00 不計分</span>` : ''}
+                      ${!isSoloTab && m.shortGameUnscored ? `<span class="lol-unscored-badge">未滿 8:00 不計分</span>` : ''}
                     </div>
                     <div class="lol-match-actions">
                       <button type="button" class="btn btn-outline btn-sm" data-action="toggle-lol-match" data-game-id="${escapeHtml(m.gameId)}" aria-expanded="${isExpanded}">
@@ -626,7 +637,7 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
                     !isExpanded
                       ? `
                     <div class="lol-match-body">
-                      ${friends.map((p) => renderParticipantRow(p, true, Boolean(m.shortGameUnscored))).join('')}
+                      ${friends.map((p) => renderParticipantRow(p, true, hideScoreBadges, assets)).join('')}
                     </div>
                   `
                       : `
@@ -639,7 +650,8 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
                             return renderParticipantRow(
                               tp ? { ...p, canonicalRiotId: tp.riotId } : p,
                               Boolean(tp),
-                              Boolean(m.shortGameUnscored)
+                              hideScoreBadges,
+                              assets
                             );
                           })
                           .join('')}
@@ -652,7 +664,8 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
                             return renderParticipantRow(
                               tp ? { ...p, canonicalRiotId: tp.riotId } : p,
                               Boolean(tp),
-                              Boolean(m.shortGameUnscored)
+                              hideScoreBadges,
+                              assets
                             );
                           })
                           .join('')}
@@ -674,6 +687,7 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
 export function renderLolAugmentListHtml(state, augments) {
   const kw = String(state.lolAugSearch || '').trim().toLowerCase();
   const filter = state.lolAugRarity || 'ALL';
+  const assets = state.lolAssets;
 
   const filtered = (augments || []).filter((a) => {
     const matchRarity =
@@ -689,23 +703,19 @@ export function renderLolAugmentListHtml(state, augments) {
   }
 
   return filtered
-    .map((a) => {
-      const r = a.rarity === 'prismatic' ? 'prismatic' : a.rarity === 'gold' ? 'gold' : 'silver';
-      return `
+    .map(
+      (a) => `
         <div class="fan-row">
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span class="lol-aug-tag is-${r} ${a.isTransmute ? 'is-transmute' : ''}">
-              <span class="lol-aug-tier">${rarityLabel(r)}</span>
-              <span>${escapeHtml(a.name)}</span>
-            </span>
+            ${renderAugmentTag(a, assets)}
           </div>
           <div class="lol-aug-stat-val tabular" style="display:flex; align-items:center; gap:8px;">
             <strong>${a.picks} 次</strong>
             ${renderWinRatePill(a.winRate, a.picks > 0)}
           </div>
         </div>
-      `;
-    })
+      `
+    )
     .join('');
 }
 
