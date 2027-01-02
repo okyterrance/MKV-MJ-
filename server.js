@@ -354,6 +354,7 @@ async function ensureLolBootstrapped() {
   lolBootstrapPromise = (async () => {
     const cfgRef = db.collection('lol_config').doc('main');
     const cfgSnap = await cfgRef.get();
+    let alreadyPurged = false;
     if (!cfgSnap.exists) {
       const syncToken = crypto.randomBytes(24).toString('hex');
       const cfgData = {
@@ -361,9 +362,11 @@ async function ensureLolBootstrapped() {
         syncToken,
         lastSyncAt: '',
         lastSyncSummary: '',
+        purgedPre2027: true,
         updatedAt: FieldValue.serverTimestamp(),
       };
       await cfgRef.set(cfgData);
+      alreadyPurged = true;
       cachedLolConfig = {
         minGamesThreshold: 5,
         syncToken,
@@ -372,6 +375,7 @@ async function ensureLolBootstrapped() {
       };
     } else {
       const d = cfgSnap.data();
+      alreadyPurged = Boolean(d.purgedPre2027);
       let syncToken = String(d.syncToken || '').trim();
       if (!syncToken) {
         syncToken = crypto.randomBytes(24).toString('hex');
@@ -399,18 +403,21 @@ async function ensureLolBootstrapped() {
       }
     }
 
-    // Purge any pre-2027 LoL matches (only 2027+ is logged)
-    const oldMatchesSnap = await db.collection('lol_matches').where('date', '<', '2027-01-01').get();
-    if (!oldMatchesSnap.empty) {
-      const docs = oldMatchesSnap.docs;
-      for (let i = 0; i < docs.length; i += 400) {
-        const batch = db.batch();
-        for (const doc of docs.slice(i, i + 400)) {
-          batch.delete(doc.ref);
+    // One-time purge of any pre-2027 LoL matches (never re-scans once marked done)
+    if (!alreadyPurged) {
+      const oldMatchesSnap = await db.collection('lol_matches').where('date', '<', '2027-01-01').get();
+      if (!oldMatchesSnap.empty) {
+        const docs = oldMatchesSnap.docs;
+        for (let i = 0; i < docs.length; i += 400) {
+          const batch = db.batch();
+          for (const doc of docs.slice(i, i + 400)) {
+            batch.delete(doc.ref);
+          }
+          await batch.commit();
         }
-        await batch.commit();
+        console.log(`Purged ${docs.length} pre-2027 LoL match documents.`);
       }
-      console.log(`Purged ${docs.length} pre-2027 LoL match documents.`);
+      await cfgRef.update({ purgedPre2027: true, updatedAt: FieldValue.serverTimestamp() });
     }
 
     return cachedLolConfig;
@@ -707,9 +714,14 @@ app.post('/api/auth/change-pin', requirePinAuth, async (req, res) => {
   }
 });
 
-// Load full league state (authenticated)
-app.get('/api/data', requirePinAuth, async (_req, res) => {
-  try {
+let cachedMjData = null;
+let mjLoadPromise = null;
+
+async function loadMjDataCached() {
+  if (cachedMjData) return cachedMjData;
+  if (mjLoadPromise) return mjLoadPromise;
+
+  mjLoadPromise = (async () => {
     await ensureBootstrapped();
     const [seasonsSnap, playersSnap, roundsSnap, fanSnap] = await Promise.all([
       db.collection('seasons').get(),
@@ -772,7 +784,20 @@ app.get('/api/data', requirePinAuth, async (_req, res) => {
       })
       .sort((a, b) => a.order - b.order);
 
-    res.json({ seasons, players, rounds, fanRules });
+    cachedMjData = { seasons, players, rounds, fanRules };
+    return cachedMjData;
+  })().finally(() => {
+    mjLoadPromise = null;
+  });
+
+  return mjLoadPromise;
+}
+
+// Load full league state (authenticated — served from in-memory cache after first read)
+app.get('/api/data', requirePinAuth, async (_req, res) => {
+  try {
+    const data = await loadMjDataCached();
+    res.json(data);
   } catch (err) {
     console.error('Load data error:', err);
     res.status(500).json({ error: 'LOAD_FAILED', message: '無法載入資料。' });
@@ -791,8 +816,8 @@ app.post('/api/players', requirePinAuth, async (req, res) => {
   }
 
   try {
-    const existingSnap = await db.collection('players').where('seasonId', '==', seasonId).get();
-    const existing = existingSnap.docs.map((d) => d.data());
+    const mj = await loadMjDataCached();
+    const existing = mj.players.filter((p) => p.seasonId === seasonId);
     if (existing.some((p) => String(p.name).toLowerCase() === name.toLowerCase())) {
       return res.status(409).json({ error: 'DUPLICATE_PLAYER', message: `「${name}」已在名單中。` });
     }
@@ -805,13 +830,9 @@ app.post('/api/players', requirePinAuth, async (req, res) => {
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
-    res.status(201).json({
-      id: ref.id,
-      seasonId,
-      name,
-      active: true,
-      order: nextOrder,
-    });
+    const created = { id: ref.id, seasonId, name, active: true, order: nextOrder };
+    mj.players.push(created);
+    res.status(201).json(created);
   } catch (err) {
     console.error('Add player error:', err);
     res.status(500).json({ error: 'SERVER_ERROR' });
@@ -821,20 +842,18 @@ app.post('/api/players', requirePinAuth, async (req, res) => {
 // Delete a player (only if 0 rounds played in that season)
 app.delete('/api/players/:id', requirePinAuth, async (req, res) => {
   try {
-    const ref = db.collection('players').doc(req.params.id);
-    const snap = await ref.get();
-    if (!snap.exists) return res.status(404).json({ error: 'NOT_FOUND' });
-    const player = snap.data();
+    const mj = await loadMjDataCached();
+    const player = mj.players.find((p) => p.id === req.params.id);
+    if (!player) return res.status(404).json({ error: 'NOT_FOUND' });
 
-    const roundsSnap = await db.collection('rounds').where('seasonId', '==', player.seasonId).get();
-    const hasRounds = roundsSnap.docs.some((d) => {
-      const sc = d.data().scores || {};
-      return Object.prototype.hasOwnProperty.call(sc, player.name);
-    });
+    const hasRounds = mj.rounds.some(
+      (r) => r.seasonId === player.seasonId && Object.prototype.hasOwnProperty.call(r.scores || {}, player.name)
+    );
     if (hasRounds) {
       return res.status(400).json({ error: 'HAS_ROUNDS', message: '已有出賽紀錄的玩家不可刪除。' });
     }
-    await ref.delete();
+    await db.collection('players').doc(req.params.id).delete();
+    mj.players = mj.players.filter((p) => p.id !== req.params.id);
     res.json({ ok: true });
   } catch (err) {
     console.error('Delete player error:', err);
@@ -887,9 +906,11 @@ app.post('/api/rounds', requirePinAuth, async (req, res) => {
   const handStats = sanitizeHandStats(rawHandStats, Object.keys(scores));
 
   try {
-    const existingSnap = await db.collection('rounds').where('seasonId', '==', seasonId).get();
+    const mj = await loadMjDataCached();
     const nextNum =
-      existingSnap.docs.reduce((max, d) => Math.max(max, Number(d.data().roundNumber) || 0), 0) + 1;
+      mj.rounds
+        .filter((r) => r.seasonId === seasonId)
+        .reduce((max, r) => Math.max(max, Number(r.roundNumber) || 0), 0) + 1;
 
     const ref = await db.collection('rounds').add({
       seasonId,
@@ -902,15 +923,9 @@ app.post('/api/rounds', requirePinAuth, async (req, res) => {
       updatedAt: FieldValue.serverTimestamp(),
     });
 
-    res.status(201).json({
-      id: ref.id,
-      seasonId,
-      date,
-      roundNumber: nextNum,
-      scores,
-      handStats,
-      note,
-    });
+    const created = { id: ref.id, seasonId, date, roundNumber: nextNum, scores, handStats, note };
+    mj.rounds.push(created);
+    res.status(201).json(created);
   } catch (err) {
     console.error('Create round error:', err);
     res.status(500).json({ error: 'SERVER_ERROR' });
@@ -920,10 +935,11 @@ app.post('/api/rounds', requirePinAuth, async (req, res) => {
 // Delete a round
 app.delete('/api/rounds/:id', requirePinAuth, async (req, res) => {
   try {
-    const ref = db.collection('rounds').doc(req.params.id);
-    const snap = await ref.get();
-    if (!snap.exists) return res.status(404).json({ error: 'NOT_FOUND' });
-    await ref.delete();
+    const mj = await loadMjDataCached();
+    const exists = mj.rounds.some((r) => r.id === req.params.id);
+    if (!exists) return res.status(404).json({ error: 'NOT_FOUND' });
+    await db.collection('rounds').doc(req.params.id).delete();
+    mj.rounds = mj.rounds.filter((r) => r.id !== req.params.id);
     res.json({ ok: true });
   } catch (err) {
     console.error('Delete round error:', err);
@@ -953,21 +969,20 @@ app.patch('/api/seasons/:id', requirePinAuth, async (req, res) => {
   }
 
   try {
-    const ref = db.collection('seasons').doc(seasonId);
-    const snap = await ref.get();
-    if (!snap.exists) return res.status(404).json({ error: 'NOT_FOUND' });
-    await ref.update({
+    const mj = await loadMjDataCached();
+    const target = mj.seasons.find((s) => s.id === seasonId);
+    if (!target) return res.status(404).json({ error: 'NOT_FOUND' });
+    const patch = {
       basePointsPerRound: round2(basePointsPerRound),
       attendanceThreshold: round2(attendanceThreshold),
       hkdDivisor: round2(hkdDivisor),
+    };
+    await db.collection('seasons').doc(seasonId).update({
+      ...patch,
       updatedAt: FieldValue.serverTimestamp(),
     });
-    res.json({
-      id: seasonId,
-      basePointsPerRound: round2(basePointsPerRound),
-      attendanceThreshold: round2(attendanceThreshold),
-      hkdDivisor: round2(hkdDivisor),
-    });
+    Object.assign(target, patch);
+    res.json({ id: seasonId, ...patch });
   } catch (err) {
     console.error('Update season error:', err);
     res.status(500).json({ error: 'SERVER_ERROR' });
@@ -1050,13 +1065,18 @@ async function getLolAssetIcons() {
   return lolAssetsPromise;
 }
 
-app.get('/api/lol/data', requirePinAuth, async (_req, res) => {
-  try {
-    const [config, playersSnap, matchesSnap, allAssets] = await Promise.all([
-      getLolConfig(true),
+let cachedLolData = null;
+let lolDataLoadPromise = null;
+
+async function loadLolDataCached() {
+  if (cachedLolData) return cachedLolData;
+  if (lolDataLoadPromise) return lolDataLoadPromise;
+
+  lolDataLoadPromise = (async () => {
+    await ensureLolBootstrapped();
+    const [playersSnap, matchesSnap] = await Promise.all([
       db.collection('lol_players').get(),
       db.collection('lol_matches').get(),
-      getLolAssetIcons().catch(() => ({ items: {}, augments: {} })),
     ]);
 
     const players = playersSnap.docs
@@ -1090,10 +1110,28 @@ app.get('/api/lol/data', requirePinAuth, async (_req, res) => {
       .filter((m) => m.date >= '2027-01-01')
       .sort((a, b) => b.gameCreation - a.gameCreation);
 
+    const matchIds = new Set(matches.map((m) => m.gameId));
+    cachedLolData = { players, matches, matchIds };
+    return cachedLolData;
+  })().finally(() => {
+    lolDataLoadPromise = null;
+  });
+
+  return lolDataLoadPromise;
+}
+
+app.get('/api/lol/data', requirePinAuth, async (_req, res) => {
+  try {
+    const [config, lol, allAssets] = await Promise.all([
+      getLolConfig(false),
+      loadLolDataCached(),
+      getLolAssetIcons().catch(() => ({ items: {}, augments: {} })),
+    ]);
+
     // Send only icon URLs actually referenced by returned matches to keep payload compact
     const usedItems = {};
     const usedAugments = {};
-    for (const m of matches) {
+    for (const m of lol.matches) {
       for (const p of m.participants) {
         for (const it of p.items || []) {
           const k = String(it.id || '');
@@ -1109,7 +1147,12 @@ app.get('/api/lol/data', requirePinAuth, async (_req, res) => {
       }
     }
 
-    res.json({ config, players, matches, assets: { items: usedItems, augments: usedAugments } });
+    res.json({
+      config,
+      players: lol.players,
+      matches: lol.matches,
+      assets: { items: usedItems, augments: usedAugments },
+    });
   } catch (err) {
     console.error('Load LoL data error:', err);
     res.status(500).json({ error: 'LOAD_FAILED', message: '無法載入英雄聯盟資料。' });
@@ -1126,20 +1169,16 @@ app.post('/api/lol/players', requirePinAuth, async (req, res) => {
   }
 
   try {
-    await ensureLolBootstrapped();
-    const existingSnap = await db.collection('lol_players').get();
-    const existing = existingSnap.docs.map((d) => d.data());
+    const lol = await loadLolDataCached();
     const targetKey = riotId.toLowerCase();
-    if (existing.some((p) => String(p.riotId || '').trim().replace(/\s*#\s*/g, '#').toLowerCase() === targetKey)) {
+    if (lol.players.some((p) => String(p.riotId || '').trim().replace(/\s*#\s*/g, '#').toLowerCase() === targetKey)) {
       return res.status(409).json({ error: 'DUPLICATE_PLAYER', message: `「${riotId}」已在追蹤名單中。` });
     }
 
-    // Automatically resolve PUUID from already-synced matches if this player appeared before
+    // Automatically resolve PUUID from already-synced cached matches (0 Firestore reads)
     let resolvedPuuid = '';
-    const matchesSnap = await db.collection('lol_matches').get();
-    for (const doc of matchesSnap.docs) {
-      const parts = doc.data().participants || [];
-      for (const part of parts) {
+    for (const m of lol.matches) {
+      for (const part of m.participants || []) {
         const pKey = String(part?.riotId || '').trim().replace(/\s*#\s*/g, '#').toLowerCase();
         if (pKey === targetKey && part?.puuid) {
           resolvedPuuid = String(part.puuid).trim();
@@ -1149,7 +1188,7 @@ app.post('/api/lol/players', requirePinAuth, async (req, res) => {
       if (resolvedPuuid) break;
     }
 
-    const nextOrder = existing.reduce((m, p) => Math.max(m, Number(p.order) || 0), 0) + 1;
+    const nextOrder = lol.players.reduce((m, p) => Math.max(m, Number(p.order) || 0), 0) + 1;
     const ref = await db.collection('lol_players').add({
       riotId,
       puuid: resolvedPuuid,
@@ -1158,13 +1197,10 @@ app.post('/api/lol/players', requirePinAuth, async (req, res) => {
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
-    res.status(201).json({
-      id: ref.id,
-      riotId,
-      puuid: resolvedPuuid,
-      active: true,
-      order: nextOrder,
-    });
+    const created = { id: ref.id, riotId, puuid: resolvedPuuid, active: true, order: nextOrder };
+    lol.players.push(created);
+    lol.players.sort((a, b) => a.order - b.order);
+    res.status(201).json(created);
   } catch (err) {
     console.error('Add LoL player error:', err);
     res.status(500).json({ error: 'SERVER_ERROR' });
@@ -1173,10 +1209,11 @@ app.post('/api/lol/players', requirePinAuth, async (req, res) => {
 
 app.delete('/api/lol/players/:id', requirePinAuth, async (req, res) => {
   try {
-    const ref = db.collection('lol_players').doc(req.params.id);
-    const snap = await ref.get();
-    if (!snap.exists) return res.status(404).json({ error: 'NOT_FOUND' });
-    await ref.delete();
+    const lol = await loadLolDataCached();
+    const exists = lol.players.some((p) => p.id === req.params.id);
+    if (!exists) return res.status(404).json({ error: 'NOT_FOUND' });
+    await db.collection('lol_players').doc(req.params.id).delete();
+    lol.players = lol.players.filter((p) => p.id !== req.params.id);
     res.json({ ok: true });
   } catch (err) {
     console.error('Delete LoL player error:', err);
@@ -1190,7 +1227,7 @@ app.patch('/api/lol/config', requirePinAuth, async (req, res) => {
     return res.status(400).json({ error: 'INVALID_PARAMS', message: '場數門檻須為 1 至 100 之間。' });
   }
   try {
-    const cfg = await getLolConfig(true);
+    const cfg = await getLolConfig(false);
     await db.collection('lol_config').doc('main').update({
       minGamesThreshold,
       updatedAt: FieldValue.serverTimestamp(),
@@ -1205,7 +1242,7 @@ app.patch('/api/lol/config', requirePinAuth, async (req, res) => {
 
 app.post('/api/lol/config/rotate-token', requirePinAuth, async (_req, res) => {
   try {
-    const cfg = await getLolConfig(true);
+    const cfg = await getLolConfig(false);
     const syncToken = crypto.randomBytes(24).toString('hex');
     await db.collection('lol_config').doc('main').update({
       syncToken,
@@ -1223,10 +1260,11 @@ app.delete('/api/lol/matches/:gameId', requirePinAuth, async (req, res) => {
   const gameId = String(req.params.gameId || '').trim();
   if (!/^\d{1,30}$/.test(gameId)) return res.status(400).json({ error: 'INVALID_GAME_ID' });
   try {
-    const ref = db.collection('lol_matches').doc(gameId);
-    const snap = await ref.get();
-    if (!snap.exists) return res.status(404).json({ error: 'NOT_FOUND' });
-    await ref.delete();
+    const lol = await loadLolDataCached();
+    if (!lol.matchIds.has(gameId)) return res.status(404).json({ error: 'NOT_FOUND' });
+    await db.collection('lol_matches').doc(gameId).delete();
+    lol.matchIds.delete(gameId);
+    lol.matches = lol.matches.filter((m) => m.gameId !== gameId);
     res.json({ ok: true });
   } catch (err) {
     console.error('Delete LoL match error:', err);
@@ -1234,29 +1272,12 @@ app.delete('/api/lol/matches/:gameId', requirePinAuth, async (req, res) => {
   }
 });
 
-// Mac LCU Sync: fetch tracked roster + existing gameIds for fast incremental sync
+// Mac LCU Sync: served from in-memory cache (0 Firestore reads after cold start)
 app.get('/api/lol/sync/roster', requirePinOrSyncAuth, async (_req, res) => {
   try {
-    await ensureLolBootstrapped();
-    const [playersSnap, matchesSnap] = await Promise.all([
-      db.collection('lol_players').get(),
-      db.collection('lol_matches').select().get(),
-    ]);
-    const players = playersSnap.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          riotId: String(data.riotId || ''),
-          puuid: String(data.puuid || ''),
-          active: data.active !== false,
-          order: Number(data.order ?? 999),
-        };
-      })
-      .filter((p) => p.active)
-      .sort((a, b) => a.order - b.order);
-
-    const existingGameIds = matchesSnap.docs.map((d) => d.id);
+    const lol = await loadLolDataCached();
+    const players = lol.players.filter((p) => p.active);
+    const existingGameIds = Array.from(lol.matchIds);
     res.json({ players, existingGameIds });
   } catch (err) {
     console.error('LoL sync roster error:', err);
@@ -1264,35 +1285,38 @@ app.get('/api/lol/sync/roster', requirePinOrSyncAuth, async (_req, res) => {
   }
 });
 
-// Mac LCU Sync: ingest deduplicated ARAM: Mayhem matches + resolved PUUIDs
+// Mac LCU Sync: ingest deduplicated ARAM: Mayhem matches + resolved PUUIDs (0 reads, 0 idle writes)
 app.post('/api/lol/sync', requirePinOrSyncAuth, async (req, res) => {
   const resolvedPlayers = Array.isArray(req.body?.resolvedPlayers) ? req.body.resolvedPlayers.slice(0, 50) : [];
   const rawMatches = Array.isArray(req.body?.matches) ? req.body.matches.slice(0, 100) : [];
 
   try {
-    const cfg = await getLolConfig(true);
+    const [cfg, lol] = await Promise.all([getLolConfig(false), loadLolDataCached()]);
 
-    // Update newly resolved PUUIDs on tracked players
+    // Update newly resolved PUUIDs on tracked players (checked against cache: 0 Firestore reads)
+    let pUpdates = 0;
     if (resolvedPlayers.length > 0) {
       const pBatch = db.batch();
-      let pUpdates = 0;
       for (const rp of resolvedPlayers) {
         const docId = String(rp?.id || '').trim();
         const puuid = String(rp?.puuid || '').trim().slice(0, 128);
         const riotId = String(rp?.riotId || '').trim().slice(0, 80);
         if (!docId || !puuid) continue;
+        const target = lol.players.find((p) => p.id === docId);
+        if (!target) continue;
+        if (target.puuid === puuid && (!riotId || target.riotId === riotId)) continue;
         const ref = db.collection('lol_players').doc(docId);
-        const snap = await ref.get();
-        if (!snap.exists) continue;
         const patch = { puuid, updatedAt: FieldValue.serverTimestamp() };
         if (riotId) patch.riotId = riotId;
         pBatch.update(ref, patch);
+        target.puuid = puuid;
+        if (riotId) target.riotId = riotId;
         pUpdates += 1;
       }
       if (pUpdates > 0) await pBatch.commit();
     }
 
-    // Sanitize & deduplicate matches by gameId
+    // Sanitize & deduplicate matches in memory against cached matchIds (0 Firestore reads)
     const sanitizedMap = new Map();
     for (const rm of rawMatches) {
       const clean = sanitizeLolMatch(rm);
@@ -1304,15 +1328,12 @@ app.post('/api/lol/sync', requirePinOrSyncAuth, async (req, res) => {
     const candidates = Array.from(sanitizedMap.values());
     let added = 0;
     let skipped = 0;
+    const newlyAdded = [];
 
     if (candidates.length > 0) {
-      const refs = candidates.map((m) => db.collection('lol_matches').doc(m.gameId));
-      const existingSnaps = await db.getAll(...refs);
-      const existingSet = new Set(existingSnaps.filter((s) => s.exists).map((s) => s.id));
-
       const batch = db.batch();
       for (const m of candidates) {
-        if (existingSet.has(m.gameId)) {
+        if (lol.matchIds.has(m.gameId)) {
           skipped += 1;
           continue;
         }
@@ -1320,21 +1341,31 @@ app.post('/api/lol/sync', requirePinOrSyncAuth, async (req, res) => {
           ...m,
           createdAt: FieldValue.serverTimestamp(),
         });
+        newlyAdded.push(m);
         added += 1;
       }
-      if (added > 0) await batch.commit();
+      if (added > 0) {
+        await batch.commit();
+        for (const m of newlyAdded) {
+          lol.matchIds.add(m.gameId);
+          lol.matches.push(m);
+        }
+        lol.matches.sort((a, b) => b.gameCreation - a.gameCreation);
+      }
     }
 
-    const totalSnap = await db.collection('lol_matches').select().get();
-    const totalMatches = totalSnap.size;
+    const totalMatches = lol.matches.length;
     const nowIso = new Date().toISOString();
     const summary = added > 0 ? `新增 ${added} 場` : '無新場次';
 
-    await db.collection('lol_config').doc('main').update({
-      lastSyncAt: nowIso,
-      lastSyncSummary: summary,
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+    // Only write lastSyncAt to Firestore when data actually changed; idle heartbeats stay in memory
+    if (added > 0 || pUpdates > 0) {
+      await db.collection('lol_config').doc('main').update({
+        lastSyncAt: nowIso,
+        lastSyncSummary: summary,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
     cachedLolConfig = { ...cfg, lastSyncAt: nowIso, lastSyncSummary: summary };
 
     res.json({ ok: true, added, skipped, totalMatches });
@@ -1347,7 +1378,7 @@ app.post('/api/lol/sync', requirePinOrSyncAuth, async (req, res) => {
 // Download ready-to-run macOS .command file (single self-contained file)
 app.get('/api/lol/sync-script/command', requirePinAuth, async (req, res) => {
   try {
-    const cfg = await getLolConfig(true);
+    const cfg = await getLolConfig(false);
     const origin = getRequestOrigin(req);
     const pySource = fs.readFileSync(path.join(__dirname, 'scripts', 'sync_lol.py'), 'utf8');
     const safeUrl = origin.replace(/'/g, '');
@@ -1379,7 +1410,7 @@ app.get('/api/lol/sync-script/command', requirePinAuth, async (req, res) => {
 // Serve ready-to-pipe Python sync script for Mac Terminal one-liner
 app.get('/api/lol/sync-script/raw', requirePinOrSyncAuth, async (req, res) => {
   try {
-    const cfg = await getLolConfig(true);
+    const cfg = await getLolConfig(false);
     const origin = getRequestOrigin(req);
     const pySource = fs.readFileSync(path.join(__dirname, 'scripts', 'sync_lol.py'), 'utf8');
     const patched = pySource
@@ -1545,7 +1576,7 @@ function buildMacAutoSyncInstaller(origin, syncToken, pauseAtEnd = false) {
 
 app.get('/api/lol/sync-script/install-autosync', requirePinOrSyncAuth, async (req, res) => {
   try {
-    const cfg = await getLolConfig(true);
+    const cfg = await getLolConfig(false);
     const origin = getRequestOrigin(req);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
@@ -1558,7 +1589,7 @@ app.get('/api/lol/sync-script/install-autosync', requirePinOrSyncAuth, async (re
 
 app.get('/api/lol/sync-script/autosync.command', requirePinAuth, async (req, res) => {
   try {
-    const cfg = await getLolConfig(true);
+    const cfg = await getLolConfig(false);
     const origin = getRequestOrigin(req);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="MKV_AutoSync_LoL.command"');
