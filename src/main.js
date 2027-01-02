@@ -125,6 +125,65 @@ const state = {
 
 let latestMahjongContext = null;
 let latestLolContext = null;
+let pendingViewTransition = null; // 'module' | 'tab' | null
+
+let topBarEl = null;
+let topBarTimer = null;
+
+function ensureTopBar() {
+  if (topBarEl && document.body.contains(topBarEl)) return topBarEl;
+  const el = document.createElement('div');
+  el.className = 'mkv-top-bar';
+  el.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(el);
+  topBarEl = el;
+  return el;
+}
+
+function pulseTopBar() {
+  const el = ensureTopBar();
+  if (topBarTimer) clearTimeout(topBarTimer);
+  el.style.transition = 'none';
+  el.style.opacity = '1';
+  el.style.transform = 'scaleX(0.08)';
+  void el.offsetWidth;
+  el.style.transition = 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)';
+  el.style.transform = 'scaleX(1)';
+  topBarTimer = setTimeout(() => {
+    el.style.transition = 'opacity 180ms ease';
+    el.style.opacity = '0';
+    topBarTimer = setTimeout(() => {
+      el.style.transition = 'none';
+      el.style.transform = 'scaleX(0)';
+    }, 190);
+  }, 220);
+}
+
+function startTopBar() {
+  const el = ensureTopBar();
+  if (topBarTimer) clearTimeout(topBarTimer);
+  el.style.transition = 'none';
+  el.style.opacity = '1';
+  el.style.transform = 'scaleX(0.08)';
+  void el.offsetWidth;
+  el.style.transition = 'transform 700ms cubic-bezier(0.16, 1, 0.3, 1)';
+  el.style.transform = 'scaleX(0.76)';
+}
+
+function finishTopBar() {
+  const el = ensureTopBar();
+  if (topBarTimer) clearTimeout(topBarTimer);
+  el.style.transition = 'transform 180ms ease-out';
+  el.style.transform = 'scaleX(1)';
+  topBarTimer = setTimeout(() => {
+    el.style.transition = 'opacity 180ms ease';
+    el.style.opacity = '0';
+    topBarTimer = setTimeout(() => {
+      el.style.transition = 'none';
+      el.style.transform = 'scaleX(0)';
+    }, 190);
+  }, 180);
+}
 
 function showToast(text, type = 'info') {
   state.toast = { text, type };
@@ -139,6 +198,7 @@ function showToast(text, type = 'info') {
 
 async function loadLeagueData() {
   state.loadingData = true;
+  startTopBar();
   render();
   try {
     const [data, lolData] = await Promise.all([api.getData(), api.getLolData()]);
@@ -151,6 +211,7 @@ async function loadLeagueData() {
     state.lolPlayers = lolData.players || [];
     state.lolMatches = lolData.matches || [];
     persistRoute();
+    pendingViewTransition = 'module';
   } catch (err) {
     if (err.status === 401) {
       state.authenticated = false;
@@ -159,6 +220,7 @@ async function loadLeagueData() {
     }
   } finally {
     state.loadingData = false;
+    finishTopBar();
     render();
   }
 }
@@ -181,6 +243,7 @@ async function refreshLolData() {
 async function refreshActiveModuleData() {
   if (state.refreshingData) return;
   state.refreshingData = true;
+  startTopBar();
   render();
   try {
     if (state.activeModule === 'lol') {
@@ -197,6 +260,7 @@ async function refreshActiveModuleData() {
     } else {
       await loadLeagueData();
     }
+    pendingViewTransition = 'tab';
   } catch (err) {
     if (err.status === 401) {
       state.authenticated = false;
@@ -205,6 +269,7 @@ async function refreshActiveModuleData() {
     }
   } finally {
     state.refreshingData = false;
+    finishTopBar();
     render();
   }
 }
@@ -214,6 +279,7 @@ async function submitPin() {
   if (!/^\d{4}$/.test(pin) || state.pinSubmitting) return;
   state.pinSubmitting = true;
   state.pinError = '';
+  startTopBar();
   render();
   try {
     await api.verifyPin(pin);
@@ -221,6 +287,7 @@ async function submitPin() {
     state.pinDigits = ['', '', '', ''];
     await loadLeagueData();
   } catch (err) {
+    finishTopBar();
     state.pinError = err.message || 'PIN 碼不正確';
     state.pinDigits = ['', '', '', ''];
     state.pinSubmitting = false;
@@ -399,9 +466,20 @@ function render() {
     bodyHtml = mj.html;
   }
 
+  const transitionKind = pendingViewTransition;
+  pendingViewTransition = null;
+  const stageClass =
+    transitionKind === 'module'
+      ? 'view-stage view-enter-module'
+      : transitionKind === 'tab'
+        ? 'view-stage view-enter-tab'
+        : 'view-stage';
+
   appEl.innerHTML = `
     ${renderHeader()}
-    ${bodyHtml}
+    <div class="${stageClass}">
+      ${bodyHtml}
+    </div>
     <footer class="site-footer">
       <div class="container footer-inner">
         <span class="footer-brand">MK Village</span>
@@ -479,7 +557,12 @@ function bindAppEvents() {
       await refreshActiveModuleData();
       showToast('已更新最新資料');
     } else if (action === 'enter-module') {
-      state.activeModule = btn.dataset.module;
+      const nextMod = btn.dataset.module;
+      if (nextMod !== state.activeModule) {
+        pendingViewTransition = 'module';
+        pulseTopBar();
+      }
+      state.activeModule = nextMod;
       persistRoute();
       render();
       window.scrollTo({ top: 0 });
@@ -487,12 +570,22 @@ function bindAppEvents() {
         refreshLolData();
       }
     } else if (action === 'switch-mj-tab') {
-      state.mahjongTab = btn.dataset.tab;
+      const nextTab = btn.dataset.tab;
+      if (nextTab !== state.mahjongTab) {
+        pendingViewTransition = 'tab';
+        pulseTopBar();
+      }
+      state.mahjongTab = nextTab;
       persistRoute();
       render();
       window.scrollTo({ top: 0 });
     } else if (action === 'switch-lol-tab') {
-      state.lolTab = btn.dataset.tab;
+      const nextTab = btn.dataset.tab;
+      if (nextTab !== state.lolTab) {
+        pendingViewTransition = 'tab';
+        pulseTopBar();
+      }
+      state.lolTab = nextTab;
       persistRoute();
       render();
       window.scrollTo({ top: 0 });
@@ -505,7 +598,12 @@ function bindAppEvents() {
       state.lolSortBy = btn.dataset.sort;
       render();
     } else if (action === 'switch-lol-aug-scope') {
-      state.lolAugScope = btn.dataset.scope;
+      const nextScope = btn.dataset.scope;
+      if (nextScope !== state.lolAugScope) {
+        pendingViewTransition = 'tab';
+        pulseTopBar();
+      }
+      state.lolAugScope = nextScope;
       render();
     } else if (action === 'toggle-lol-player') {
       const rid = btn.dataset.riotId;
@@ -580,7 +678,12 @@ function bindAppEvents() {
         showToast(err.message || '重設失敗', 'error');
       }
     } else if (action === 'switch-season') {
-      state.activeSeasonId = btn.dataset.season;
+      const nextSeason = btn.dataset.season;
+      if (nextSeason !== state.activeSeasonId) {
+        pendingViewTransition = 'tab';
+        pulseTopBar();
+      }
+      state.activeSeasonId = nextSeason;
       state.selectedRoundPlayers = [];
       state.roundInputs = {};
       state.roundHandStats = {};
@@ -883,10 +986,20 @@ async function boot() {
 window.addEventListener('hashchange', () => {
   const parsed = parseRouteString(window.location.hash);
   if (!parsed) return;
+  const modChanged = parsed.activeModule !== state.activeModule;
+  const tabChanged =
+    (parsed.mahjongTab && parsed.mahjongTab !== state.mahjongTab) ||
+    (parsed.lolTab && parsed.lolTab !== state.lolTab);
   state.activeModule = parsed.activeModule;
   if (parsed.mahjongTab) state.mahjongTab = parsed.mahjongTab;
   if (parsed.lolTab) state.lolTab = parsed.lolTab;
-  if (state.authenticated) render();
+  if (state.authenticated) {
+    if (modChanged || tabChanged) {
+      pendingViewTransition = modChanged ? 'module' : 'tab';
+      pulseTopBar();
+    }
+    render();
+  }
 });
 
 boot();
