@@ -98,6 +98,7 @@ const state = {
   lolConfig: { minGamesThreshold: 5, syncToken: '', lastSyncAt: '', lastSyncSummary: '' },
   lolPlayers: [],
   lolMatches: [],
+  lolSelectedPlayer: '',
   lolExpandedPlayers: new Set(),
   lolExpandedMatches: new Set(),
   lolPartyPlayer: 'ALL',
@@ -581,12 +582,22 @@ function bindAppEvents() {
       window.scrollTo({ top: 0 });
     } else if (action === 'switch-lol-tab') {
       const nextTab = btn.dataset.tab;
-      if (nextTab !== state.lolTab) {
+      if (nextTab !== state.lolTab || state.lolSelectedPlayer) {
         pendingViewTransition = 'tab';
         pulseTopBar();
       }
       state.lolTab = nextTab;
+      state.lolSelectedPlayer = '';
       persistRoute();
+      render();
+      window.scrollTo({ top: 0 });
+    } else if (action === 'select-lol-player') {
+      const rid = btn.dataset.riotId || '';
+      if (rid !== state.lolSelectedPlayer) {
+        pendingViewTransition = 'tab';
+        pulseTopBar();
+      }
+      state.lolSelectedPlayer = rid;
       render();
       window.scrollTo({ top: 0 });
     } else if (action === 'switch-lol-period') {
@@ -814,6 +825,17 @@ function bindAppEvents() {
       }
     };
   });
+
+  const jumpLolSel = appEl.querySelector('[data-action="jump-lol-player"]');
+  if (jumpLolSel) {
+    jumpLolSel.onchange = (e) => {
+      state.lolSelectedPlayer = e.target.value || '';
+      pendingViewTransition = 'tab';
+      pulseTopBar();
+      render();
+      window.scrollTo({ top: 0 });
+    };
+  }
 
   const lolAugSearch = document.getElementById('lol-aug-search-input');
   if (lolAugSearch) {

@@ -36,12 +36,13 @@
   --tone-negative: #8c3424;
   --tone-negative-bg: #f7eae6;
 
-  --font-serif: 'Libre Baskerville', 'Noto Serif TC', Georgia, 'Times New Roman', serif;
-  --font-sans: 'Open Sans', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'Roboto Condensed', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Roboto Condensed', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
 
   --container-max: 1120px;
   --gutter: clamp(16px, 4vw, 32px);
-  --radius: 2px;
+  --radius: 999px;
+  --radius-card: 12px;
   --transition: 160ms ease;
 }
 
@@ -168,7 +169,7 @@ button {
   font-weight: 700;
   background: var(--bg-page);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: 10px;
   color: var(--text-primary);
   transition: border-color var(--transition), background-color var(--transition);
 }
@@ -205,41 +206,45 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  min-height: 64px;
+  gap: 8px;
+  min-height: 60px;
 }
 
 .brand-mark {
   display: inline-flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   background: none;
   border: none;
-  padding: 8px 0;
+  padding: 6px 0;
   cursor: pointer;
   color: var(--text-primary);
   text-align: left;
+  flex-shrink: 0;
 }
 
 .brand-wordmark {
   font-family: var(--font-serif);
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  font-size: clamp(19px, 4.5vw, 23px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1;
 }
 
 .brand-module {
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
+  line-height: 1;
 }
 
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .nav-bar {
@@ -249,21 +254,32 @@ button {
 
 .nav-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 28px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 0 24px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
+.nav-list::-webkit-scrollbar {
+  display: none;
+}
+
 .nav-tab {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: none;
   border: none;
   min-height: 44px;
   padding: 10px 0;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
   color: var(--text-secondary);
   cursor: pointer;
   transition: color var(--transition), transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -303,19 +319,21 @@ button {
 }
 
 /* ==========================================================================
-   Buttons
+   Buttons — Pill Capsules with Strict Vertical Alignment
    ========================================================================== */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 20px;
-  border-radius: var(--radius);
+  gap: 6px;
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
   font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
   cursor: pointer;
   border: 1px solid transparent;
   transition:
@@ -325,7 +343,8 @@ button {
     transform 110ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow var(--transition);
   text-decoration: none;
-  line-height: 1.2;
+  line-height: 1;
+  vertical-align: middle;
 }
 
 .btn:active:not(:disabled) {
@@ -376,19 +395,19 @@ button {
 .btn-outline-dark {
   background: transparent;
   color: var(--text-on-dark);
-  border-color: rgba(250, 248, 245, 0.35);
+  border-color: rgba(250, 248, 245, 0.38);
 }
 
 .btn-outline-dark:hover:not(:disabled) {
   border-color: var(--text-on-dark);
-  background: rgba(250, 248, 245, 0.08);
+  background: rgba(250, 248, 245, 0.1);
 }
 
 .btn-ghost {
   background: transparent;
   color: var(--accent);
   border-color: transparent;
-  padding: 8px 12px;
+  padding: 0 14px;
 }
 
 .btn-ghost:hover:not(:disabled) {
@@ -396,8 +415,8 @@ button {
 }
 
 .btn-sm {
-  min-height: 36px;
-  padding: 6px 14px;
+  height: 34px;
+  padding: 0 14px;
   font-size: 13px;
 }
 
@@ -497,9 +516,10 @@ button {
 
 .hero-title {
   font-family: var(--font-serif);
-  font-size: clamp(26px, 4.2vw, 40px);
-  font-weight: 700;
-  line-height: 1.15;
+  font-size: clamp(28px, 4.4vw, 42px);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
   margin: 0;
   color: var(--text-on-dark);
 }
@@ -507,7 +527,7 @@ button {
 .hero-cta-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
 
 .kpi-rail {
@@ -517,30 +537,99 @@ button {
   padding-top: 22px;
 }
 
+.hero-row-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-light-on-dark);
+  margin-bottom: 12px;
+}
+
+.hero-awards-rail {
+  padding-top: 22px;
+}
+
+.hero-awards-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr));
+  gap: 18px 20px;
+  align-items: end;
+}
+
+.hero-records-rail {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-dark);
+}
+
+.hero-records-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
 .kpi-item {
   min-width: 0;
 }
 
 .kpi-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-on-dark-muted);
-  margin-bottom: 6px;
+  margin-bottom: 5px;
+  line-height: 1.2;
 }
 
 .kpi-value {
   font-family: var(--font-serif);
-  font-size: clamp(22px, 2.8vw, 30px);
-  font-weight: 700;
+  font-size: clamp(20px, 2.3vw, 26px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
   line-height: 1.15;
   color: var(--text-on-dark);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .kpi-value.is-highlight {
   color: var(--accent-light-on-dark);
+}
+
+.kpi-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-on-dark-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Featured 弱者 spotlight in Hero Row 1 — noticeably larger */
+.hero-award-item.is-featured .kpi-label {
+  font-size: clamp(16px, 2vw, 20px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--accent-light-on-dark);
+  margin-bottom: 6px;
+}
+
+.hero-award-item.is-featured .kpi-value {
+  font-size: clamp(24px, 2.9vw, 34px);
+  color: var(--accent-light-on-dark);
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.hero-award-item.is-featured .kpi-sub {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-on-dark);
 }
 
 /* ==========================================================================
@@ -561,15 +650,17 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 2px solid var(--text-primary);
-  margin-bottom: 18px;
+  padding-bottom: 10px;
+  border-bottom: none;
+  margin-bottom: 10px;
 }
 
 .section-title {
   font-family: var(--font-serif);
-  font-size: clamp(20px, 2.6vw, 24px);
-  font-weight: 700;
+  font-size: clamp(22px, 2.8vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
   margin: 0;
   color: var(--text-primary);
 }
@@ -579,32 +670,36 @@ button {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 28px;
+  gap: 10px;
+  margin-bottom: 24px;
 }
 
 .segmented {
   display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--bg-surface);
+  border-radius: 999px;
+  background: var(--bg-subtle);
 }
 
 .segmented-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: none;
+  border-radius: 999px;
   background: transparent;
-  min-height: 40px;
-  padding: 8px 18px;
+  height: 34px;
+  padding: 0 16px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: background-color var(--transition), color var(--transition);
-}
-
-.segmented-btn + .segmented-btn {
-  border-left: 1px solid var(--border);
+  transition: background-color var(--transition), color var(--transition), transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .segmented-btn.is-active {
@@ -612,13 +707,50 @@ button {
   color: var(--text-on-dark);
 }
 
+/* Soft Pill Metric Badges (Screenshot 3 style in warm palette) */
+.metric-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.metric-pill.is-neutral {
+  background: var(--bg-muted);
+  color: var(--text-primary);
+}
+
+.metric-pill.is-pos {
+  background: var(--tone-positive-bg);
+  color: var(--tone-positive);
+}
+
+.metric-pill.is-neg {
+  background: var(--tone-negative-bg);
+  color: var(--tone-negative);
+}
+
+.metric-pill.is-dark {
+  background: var(--text-primary);
+  color: var(--text-on-dark);
+}
+
 /* ==========================================================================
-   Unified Standings Ledger (Single 4-Column Alignment, Zero Sideways Scroll)
+   Unified Standings Ledger — Screenshot 3 Horizontal-Rule Publication Style
    ========================================================================== */
 .ledger-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-top: 3px solid var(--accent);
+  background: transparent;
+  border: none;
+  border-top: 1.5px solid var(--text-primary);
+  border-bottom: 1.5px solid var(--text-primary);
 }
 
 .ledger-head,
@@ -627,21 +759,66 @@ button {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1.4fr) minmax(0, 1.1fr);
   gap: 12px;
   align-items: center;
-  padding: 13px 24px;
+  padding: 13px 10px;
 }
 
 .ledger-head {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-tertiary);
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  background: transparent;
+  border-bottom: 1px solid var(--text-primary);
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+
+/* LoL Minimal 3-Data-Column Main Leaderboard: Rank + Full Single-Line ID + Games + 弱者分數 */
+.lol-rank-head,
+.lol-rank-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 76px 96px;
+  gap: 10px;
+  align-items: center;
+  padding: 13px 10px;
+}
+
+.lol-rank-head {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--text-primary);
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+
+.lol-rank-row {
+  width: 100%;
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  min-height: 58px;
+  transition: background-color var(--transition), transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lol-rank-row:hover {
+  background: rgba(158, 99, 43, 0.06);
+}
+
+.lol-rank-row:active {
+  transform: scale(0.994);
 }
 
 .align-right {
   text-align: right;
+}
+
+.align-center {
+  text-align: center;
 }
 
 .ledger-item {
@@ -653,7 +830,7 @@ button {
 }
 
 .ledger-item.is-leader {
-  background: var(--accent-soft);
+  background: rgba(158, 99, 43, 0.075);
 }
 
 .ledger-row-main {
@@ -662,9 +839,9 @@ button {
   border: none;
   text-align: left;
   cursor: pointer;
-  min-height: 64px;
-  padding-top: 15px;
-  padding-bottom: 15px;
+  min-height: 60px;
+  padding-top: 14px;
+  padding-bottom: 14px;
   transition: background-color var(--transition);
 }
 
@@ -675,15 +852,15 @@ button {
 .player-identity {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
 }
 
 .rank-num {
   font-family: var(--font-serif);
-  font-size: 19px;
-  font-weight: 700;
-  width: 28px;
+  font-size: 18px;
+  font-weight: 800;
+  width: 26px;
   flex-shrink: 0;
   color: var(--text-tertiary);
 }
@@ -697,11 +874,20 @@ button {
   font-weight: 700;
   color: var(--text-primary);
   overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.player-name.is-single-line {
+  white-space: nowrap;
+  overflow: visible;
+  overflow-wrap: normal;
+  font-size: clamp(14.5px, 3.6vw, 17px);
+  letter-spacing: -0.01em;
 }
 
 .cell-primary {
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
@@ -713,8 +899,8 @@ button {
 
 .score-total {
   font-family: var(--font-serif);
-  font-size: 21px;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 800;
   color: var(--text-primary);
 }
 
@@ -731,8 +917,8 @@ button {
 }
 
 .ledger-detail {
-  padding: 16px 24px 20px;
-  background: var(--bg-page);
+  padding: 16px 12px 20px;
+  background: rgba(234, 226, 215, 0.35);
   border-top: 1px solid var(--border);
 }
 
@@ -744,23 +930,26 @@ button {
 
 .detail-stat-label {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   color: var(--text-tertiary);
 }
 
 .detail-stat-val {
   margin-top: 4px;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 800;
   color: var(--text-primary);
 }
 
 /* ==========================================================================
-   Hand Statistics Ledger (食糊 · 自摸 · 出衝 · 特別賞罰)
+   Stats & Publication Tables — Screenshot 3 Horizontal-Rule Style
    ========================================================================== */
 .stats-ledger {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
+  background: transparent;
+  border: none;
+  border-top: 1.5px solid var(--text-primary);
+  border-bottom: 1.5px solid var(--text-primary);
 }
 
 .stats-head,
@@ -769,30 +958,45 @@ button {
   grid-template-columns: minmax(0, 1.8fr) repeat(4, minmax(0, 1fr));
   gap: 10px;
   align-items: center;
-  padding: 13px 24px;
+  padding: 13px 10px;
 }
 
 .stats-head {
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--text-tertiary);
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  background: transparent;
+  border-bottom: 1px solid var(--text-primary);
+  padding-top: 11px;
+  padding-bottom: 11px;
 }
 
 .stats-row {
   border-bottom: 1px solid var(--border);
+  transition: background-color var(--transition);
+}
+
+.stats-row:hover {
+  background: rgba(158, 99, 43, 0.045);
 }
 
 .stats-row:last-child {
   border-bottom: none;
 }
 
+.stats-player-cell {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
 .stats-cell-num {
   font-family: var(--font-serif);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 800;
   color: var(--text-primary);
 }
 
@@ -808,10 +1012,10 @@ button {
    Formula Box & Forms
    ========================================================================== */
 .formula-box {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--accent);
-  padding: 18px 24px;
+  background: transparent;
+  border-top: 1.5px solid var(--text-primary);
+  border-bottom: 1.5px solid var(--text-primary);
+  padding: 16px 10px;
   font-size: 14px;
   color: var(--text-secondary);
   line-height: 1.75;
@@ -823,9 +1027,11 @@ button {
 }
 
 .editorial-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  padding: clamp(18px, 3vw, 28px);
+  background: transparent;
+  border: none;
+  border-top: 1.5px solid var(--text-primary);
+  border-bottom: 1.5px solid var(--text-primary);
+  padding: 18px 8px;
 }
 
 .form-grid {
@@ -844,7 +1050,7 @@ button {
 
 .field-label {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.06em;
   color: var(--text-secondary);
 }
@@ -852,11 +1058,11 @@ button {
 .input,
 .select {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
+  min-height: 42px;
+  padding: 8px 16px;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: 999px;
   font-size: 16px;
   color: var(--text-primary);
   transition: border-color var(--transition);
@@ -1062,16 +1268,18 @@ button {
   border-left-color: var(--tone-negative);
 }
 
-/* Round History Cards */
+/* Round History Cards — Screenshot 3 Horizontal-Rule Style */
 .round-list {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
+  border: none;
+  border-top: 1.5px solid var(--text-primary);
+  border-bottom: 1.5px solid var(--text-primary);
+  background: transparent;
 }
 
 .round-item {
-  padding: 16px 24px;
+  padding: 16px 10px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1090,7 +1298,7 @@ button {
 
 .round-date {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--text-primary);
 }
 
@@ -1107,9 +1315,10 @@ button {
 }
 
 .round-score-pill {
-  padding: 10px 12px;
-  background: var(--bg-page);
+  padding: 10px 14px;
+  background: var(--bg-subtle);
   border: 1px solid var(--border);
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1128,7 +1337,7 @@ button {
   color: var(--text-tertiary);
 }
 
-/* 番表 */
+/* 番表 — Screenshot 3 Horizontal-Rule Style */
 .fan-filter-bar {
   display: flex;
   flex-direction: column;
@@ -1137,16 +1346,18 @@ button {
 }
 
 .fan-list {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
+  background: transparent;
+  border: none;
+  border-top: 1.5px solid var(--text-primary);
+  border-bottom: 1.5px solid var(--text-primary);
 }
 
 .fan-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px 20px;
-  align-items: baseline;
-  padding: 14px 24px;
+  align-items: center;
+  padding: 13px 10px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1156,7 +1367,7 @@ button {
 
 .fan-cat {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--accent);
   margin-bottom: 2px;
@@ -1164,7 +1375,7 @@ button {
 
 .fan-name {
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
@@ -1176,8 +1387,8 @@ button {
 
 .fan-value {
   font-family: var(--font-serif);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 800;
   color: var(--text-primary);
   white-space: nowrap;
 }
@@ -1194,11 +1405,13 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 12px;
+  padding: 6px 14px;
   background: var(--bg-subtle);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .roster-remove-btn {
@@ -1254,82 +1467,36 @@ button {
 }
 
 /* ==========================================================================
-   League of Legends (ARAM: Mayhem) Module — Same Warm Editorial System
+   League of Legends (ARAM: Mayhem) Module — Publication Table & Pill System
    ========================================================================== */
 .lol-empty-row,
 .lol-divider-row {
-  padding: 12px 24px;
+  padding: 11px 10px;
   font-size: 13px;
   color: var(--text-tertiary);
-  background: var(--bg-subtle);
+  background: transparent;
   border-bottom: 1px solid var(--border);
 }
 
 .lol-divider-row {
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  border-top: 1px solid var(--border-strong);
-}
-
-.lol-awards-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.lol-award-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-top: 3px solid var(--accent);
-  padding: 16px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.lol-award-card.is-neg {
-  border-top-color: var(--tone-negative);
-  background: var(--tone-negative-bg);
-}
-
-.lol-award-card.is-neg .lol-award-label,
-.lol-award-card.is-neg .lol-award-val {
-  color: var(--tone-negative);
-}
-
-.lol-award-label {
-  font-family: var(--font-serif);
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: 0.02em;
-  color: var(--accent);
-}
-
-.lol-award-player {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary);
-  overflow-wrap: anywhere;
-}
-
-.lol-award-val {
-  font-size: 14px;
-  font-weight: 600;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-top: 1px solid var(--text-primary);
   color: var(--text-secondary);
 }
 
 .lol-match-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
 }
 
 .lol-match-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-top: 3px solid var(--text-primary);
+  background: transparent;
+  border: none;
+  border-top: 1.5px solid var(--text-primary);
+  border-bottom: 1.5px solid var(--text-primary);
 }
 
 .lol-match-head {
@@ -1338,16 +1505,16 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 14px 22px;
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
+  padding: 12px 10px;
+  background: transparent;
+  border-bottom: 1px solid var(--text-primary);
 }
 
 .lol-match-meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
+  align-items: center;
+  gap: 6px 10px;
 }
 
 .lol-match-body {
@@ -1356,15 +1523,15 @@ button {
 }
 
 .lol-team-block + .lol-team-block {
-  border-top: 2px solid var(--border-strong);
+  border-top: 1.5px solid var(--text-primary);
 }
 
 .lol-team-label {
-  padding: 8px 22px;
+  padding: 8px 10px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.08em;
-  background: var(--bg-page);
+  background: rgba(234, 226, 215, 0.4);
   border-bottom: 1px solid var(--border);
   color: var(--text-secondary);
 }
@@ -1378,11 +1545,11 @@ button {
 }
 
 .lol-player-row {
-  padding: 14px 22px;
+  padding: 13px 10px;
   border-bottom: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
 }
 
 .lol-player-row:last-child {
@@ -1390,8 +1557,9 @@ button {
 }
 
 .lol-player-row.is-tracked {
-  background: var(--accent-soft);
+  background: rgba(158, 99, 43, 0.065);
   box-shadow: inset 3px 0 0 var(--accent);
+  padding-left: 14px;
 }
 
 .lol-player-top {
@@ -1399,14 +1567,14 @@ button {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: 6px 14px;
 }
 
 .lol-player-id {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
 }
 
@@ -1414,12 +1582,13 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
+  min-width: 28px;
   height: 22px;
-  padding: 0 6px;
+  padding: 0 9px;
   font-size: 12px;
-  font-weight: 700;
-  border-radius: var(--radius);
+  font-weight: 800;
+  line-height: 1;
+  border-radius: 999px;
 }
 
 .lol-wl-badge.is-win {
@@ -1436,11 +1605,13 @@ button {
 .lol-penalty-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   height: 22px;
-  padding: 0 7px;
+  padding: 0 9px;
   font-size: 12px;
-  font-weight: 700;
-  border-radius: var(--radius);
+  font-weight: 800;
+  line-height: 1;
+  border-radius: 999px;
   background: var(--tone-negative);
   color: #ffffff;
 }
@@ -1448,11 +1619,13 @@ button {
 .lol-carry-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   height: 22px;
-  padding: 0 7px;
+  padding: 0 9px;
   font-size: 12px;
-  font-weight: 700;
-  border-radius: var(--radius);
+  font-weight: 800;
+  line-height: 1;
+  border-radius: 999px;
   background: var(--accent);
   color: #ffffff;
 }
@@ -1460,12 +1633,14 @@ button {
 .lol-sup-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   height: 22px;
-  padding: 0 7px;
+  padding: 0 9px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
+  line-height: 1;
   letter-spacing: 0.03em;
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--bg-subtle);
   color: var(--text-secondary);
   border: 1px solid var(--border-strong);
@@ -1477,18 +1652,32 @@ button {
   border-color: var(--accent);
 }
 
+.lol-unscored-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  border-radius: 999px;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}
+
 .lol-champ-name {
   font-family: var(--font-serif);
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 800;
   color: var(--text-primary);
 }
 
 .lol-riot-id {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-secondary);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .lol-player-metrics {
@@ -1501,7 +1690,7 @@ button {
 }
 
 .lol-metric-kda {
-  font-weight: 700;
+  font-weight: 800;
   color: var(--text-primary);
 }
 
@@ -1526,10 +1715,11 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 9px;
+  padding: 4px 11px;
   font-size: 12px;
-  font-weight: 600;
-  border-radius: var(--radius);
+  font-weight: 700;
+  line-height: 1.2;
+  border-radius: 999px;
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--text-primary);
@@ -1537,10 +1727,11 @@ button {
 
 .lol-aug-tier {
   font-size: 10px;
-  font-weight: 700;
-  padding: 1px 5px;
-  border-radius: var(--radius);
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
   letter-spacing: 0.04em;
+  line-height: 1;
 }
 
 .lol-aug-tag.is-silver .lol-aug-tier {
@@ -1583,19 +1774,21 @@ button {
 .lol-item-tag {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 3px 10px;
   font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
   color: var(--text-secondary);
-  background: var(--bg-page);
+  background: var(--bg-subtle);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 999px;
 }
 
 .lol-item-tag.is-support-item {
   border-color: var(--accent);
   color: var(--tone-positive);
   background: #fdf8ef;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .lol-aug-stat-val {
@@ -1610,22 +1803,167 @@ button {
 }
 
 /* ==========================================================================
-   iOS & Mobile Breakpoints — Strictly Zero Horizontal Overflow
+   Player Detail & Trend Dashboard (Drill-Down from Main Leaderboard)
+   ========================================================================== */
+.player-detail-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.player-detail-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1.5px solid var(--text-primary);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
+}
+
+.player-detail-name {
+  font-family: var(--font-serif);
+  font-size: clamp(24px, 4.5vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  margin: 0;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.player-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  padding: 18px 10px;
+  border-top: 1.5px solid var(--text-primary);
+  border-bottom: 1.5px solid var(--text-primary);
+  margin-bottom: 32px;
+}
+
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-bottom: 36px;
+}
+
+.trend-panel {
+  border-top: 1.5px solid var(--text-primary);
+  border-bottom: 1.5px solid var(--text-primary);
+  padding: 16px 8px 14px;
+  min-width: 0;
+}
+
+.trend-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.trend-panel-title {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.trend-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.pub-table {
+  border-top: 1.5px solid var(--text-primary);
+  border-bottom: 1.5px solid var(--text-primary);
+}
+
+.pub-head,
+.pub-row {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 10px;
+}
+
+.pub-head {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--text-primary);
+}
+
+.pub-row {
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.pub-row:last-child {
+  border-bottom: none;
+}
+
+.pub-row:hover {
+  background: rgba(158, 99, 43, 0.045);
+}
+
+.pub-cols-aug {
+  grid-template-columns: minmax(0, 1.8fr) 70px 84px 92px;
+}
+
+.pub-cols-champ {
+  grid-template-columns: minmax(0, 1.4fr) 64px 84px 96px 86px;
+}
+
+.pub-cols-recent {
+  grid-template-columns: 74px minmax(0, 1.2fr) 92px 88px 82px;
+}
+
+/* ==========================================================================
+   iOS & Mobile Breakpoints — Strictly Zero Horizontal Overflow & Crisp Alignment
    ========================================================================== */
 @media (max-width: 820px) {
   .hub-grid,
   .form-grid,
-  .score-cards-grid {
+  .score-cards-grid,
+  .trend-grid {
     grid-template-columns: 1fr;
-  }
-
-  .lol-awards-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .kpi-rail {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
+  }
+
+  .hero-awards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+  }
+
+  .hero-award-item.is-featured {
+    grid-column: 1 / -1;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-dark);
+  }
+
+  .hero-records-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+  }
+
+  .player-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
   }
 
   .ledger-head {
@@ -1635,7 +1973,7 @@ button {
   .ledger-row-main {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px 12px;
-    padding: 14px 16px;
+    padding: 13px 6px;
   }
 
   .ledger-col-att,
@@ -1653,6 +1991,19 @@ button {
     grid-column: 2;
   }
 
+  /* LoL Main Leaderboard stays clean single-line 4-column publication table on mobile! */
+  .lol-rank-head,
+  .lol-rank-row {
+    grid-template-columns: 24px minmax(0, 1fr) 48px 68px;
+    gap: 6px;
+    padding: 12px 4px;
+  }
+
+  .rank-num {
+    width: 22px;
+    font-size: 16px;
+  }
+
   .detail-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1665,15 +2016,15 @@ button {
   .stats-row {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
-    padding: 14px 16px;
+    padding: 13px 6px;
   }
 
   .stats-player-cell {
     grid-column: 1 / -1;
-    font-size: 16px;
-    font-weight: 700;
+    font-size: 15px;
+    font-weight: 800;
     padding-bottom: 6px;
-    border-bottom: 1px solid var(--bg-subtle);
+    border-bottom: 1px solid var(--border);
   }
 
   .stats-metric-cell {
@@ -1683,9 +2034,27 @@ button {
   .stats-mobile-label {
     display: block;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 700;
     color: var(--text-tertiary);
     margin-bottom: 2px;
+  }
+
+  .pub-cols-aug {
+    grid-template-columns: minmax(0, 1.6fr) 48px 68px 72px;
+    gap: 6px;
+    padding: 11px 4px;
+  }
+
+  .pub-cols-champ {
+    grid-template-columns: minmax(0, 1.2fr) 40px 66px 72px 58px;
+    gap: 6px;
+    padding: 11px 4px;
+  }
+
+  .pub-cols-recent {
+    grid-template-columns: 60px minmax(0, 1fr) 72px 68px 60px;
+    gap: 6px;
+    padding: 11px 4px;
   }
 
   .round-scores-grid {
@@ -1701,17 +2070,71 @@ button {
   .lol-player-row,
   .lol-empty-row,
   .lol-divider-row {
-    padding-inline: 16px;
+    padding-inline: 6px;
+  }
+
+  .lol-player-row.is-tracked {
+    padding-left: 10px;
   }
 }
 
 @media (max-width: 430px) {
+  .header-inner {
+    gap: 6px;
+    min-height: 56px;
+  }
+
+  .brand-mark {
+    gap: 5px;
+  }
+
+  .brand-wordmark {
+    font-size: 18px;
+  }
+
+  .brand-module {
+    font-size: 10.5px;
+  }
+
+  .header-actions {
+    gap: 4px;
+  }
+
+  .header-actions .btn-sm {
+    height: 31px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
   .nav-list {
     gap: 0 18px;
   }
 
-  .lol-awards-grid {
-    grid-template-columns: 1fr;
+  .nav-tab {
+    font-size: 14px;
+  }
+
+  .btn {
+    height: 38px;
+    padding: 0 16px;
+    font-size: 13.5px;
+  }
+
+  .segmented-btn {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .metric-pill {
+    min-width: 48px;
+    height: 25px;
+    padding: 0 9px;
+    font-size: 13px;
+  }
+
+  .player-name.is-single-line {
+    font-size: 14px;
   }
 
   .fan-input {

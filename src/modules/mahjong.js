@@ -135,7 +135,7 @@ function renderStandingsTab(state, season, result) {
                     <div class="cell-secondary tabular">HKD ${formatSigned(p.hkd, 1)}</div>
                   </div>
                   <div class="ledger-col-score align-right">
-                    <div class="score-total tabular ${scoreClass}">${p.totalScore.toFixed(2)}</div>
+                    <span class="metric-pill ${p.totalScore > 0 ? 'is-pos' : p.totalScore < 0 ? 'is-neg' : 'is-neutral'} tabular">${p.totalScore.toFixed(2)}</span>
                   </div>
                 </button>
                 ${
@@ -528,27 +528,8 @@ function renderFanTab(state) {
   `;
 }
 
-function renderSettingsTab(state, season) {
+function renderSettingsTab(_state, season) {
   return `
-    <section class="section-block">
-      <div class="section-header">
-        <h2 class="section-title">更改 4 位數 PIN 碼</h2>
-      </div>
-      <form id="change-pin-form" class="editorial-card">
-        <div class="form-grid">
-          <div class="field">
-            <label class="field-label" for="cur-pin">目前 PIN 碼</label>
-            <input id="cur-pin" name="currentPin" class="input tabular" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4 位數字" required />
-          </div>
-          <div class="field">
-            <label class="field-label" for="new-pin">新 PIN 碼</label>
-            <input id="new-pin" name="newPin" class="input tabular" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4 位數字" required />
-          </div>
-        </div>
-        <button type="submit" class="btn btn-primary">更新 PIN 碼</button>
-      </form>
-    </section>
-
     <section class="section-block">
       <div class="section-header">
         <h2 class="section-title">${escapeHtml(season.year)} 計分參數</h2>

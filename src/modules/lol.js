@@ -19,6 +19,10 @@ function rarityLabel(rarity) {
   return '銀';
 }
 
+function shortName(riotId) {
+  return String(riotId || '—').split('#')[0] || '—';
+}
+
 function formatSyncTime(iso) {
   if (!iso) return '未同步';
   try {
@@ -39,7 +43,20 @@ function formatSyncTime(iso) {
 }
 
 function renderPeriodSegmented() {
-  return `<span class="tabular" style="font-size:14px; font-weight:700; color:var(--text-secondary);">2027 賽季</span>`;
+  return `<span class="tabular" style="font-size:14px; font-weight:800; color:var(--text-secondary);">2027 賽季</span>`;
+}
+
+function renderWeaknessPill(score, hasGames = true) {
+  if (!hasGames) return `<span class="metric-pill is-neutral tabular">—</span>`;
+  const cls = score > 0 ? 'is-neg' : score < 0 ? 'is-pos' : 'is-neutral';
+  const sign = score > 0 ? `+${score}` : `${score}`;
+  return `<span class="metric-pill ${cls} tabular">${sign} 分</span>`;
+}
+
+function renderWinRatePill(winRate, hasGames = true) {
+  if (!hasGames) return `<span class="metric-pill is-neutral tabular">—</span>`;
+  const cls = winRate >= 0.5 ? 'is-pos' : 'is-neg';
+  return `<span class="metric-pill ${cls} tabular">${formatPct1(winRate)}</span>`;
 }
 
 function renderAugmentTags(augments) {
@@ -78,177 +95,421 @@ function renderItemTags(items) {
   `;
 }
 
-function renderStandingRow(state, p, sortBy) {
-  const isLeader = p.rank === 1 && p.games > 0;
-  const isExpanded = state.lolExpandedPlayers.has(p.riotId);
-  const topChampsText =
-    p.topChamps && p.topChamps.length > 0
-      ? p.topChamps.map((c) => `${c.name} (${c.games})`).join(' · ')
-      : '—';
+function renderScoreTrendSvg(history) {
+  if (!history || history.length === 0) {
+    return `<div class="lol-muted" style="padding:28px 0; text-align:center;">暫無對戰走勢</div>`;
+  }
+  const pts = history.slice(-24);
+  const W = 460;
+  const H = 190;
+  const padL = 34;
+  const padR = 16;
+  const padT = 18;
+  const padB = 28;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
 
-  const scoreTone = p.penaltyPoints > 0 ? 'val-neg' : p.penaltyPoints < 0 ? 'val-pos' : '';
-  const penaltyCol = `
-    <div class="score-total tabular ${scoreTone}">${p.games > 0 ? `${p.penaltyPoints} 分` : '—'}</div>
-    ${p.carryReduced > 0 || p.supportExemptCount > 0 ? `<div class="cell-secondary tabular">${[p.carryReduced > 0 ? `最高傷 -${p.carryReduced}` : '', p.supportExemptCount > 0 ? `SUP豁免 ${p.supportExemptCount}` : ''].filter(Boolean).join(' · ')}</div>` : ''}
-  `;
+  const vals = pts.map((d) => d.cumulativeScore);
+  const minVal = Math.min(-3, ...vals, 0);
+  const maxVal = Math.max(3, ...vals, 1);
+  const range = Math.max(1, maxVal - minVal);
 
-  const dmgCol = `
-    <div class="score-total tabular">${p.games > 0 ? formatNumber(p.avgDamage) : '—'}</div>
-    ${p.games > 0 ? `<div class="cell-secondary tabular">${formatPct1(p.avgDamageShare)}</div>` : ''}
-  `;
+  const xOf = (i) => (pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW);
+  const yOf = (v) => padT + ((maxVal - v) / range) * plotH;
+
+  const yZero = yOf(0);
+  const yFloor = yOf(-3);
+  const polyPoints = pts.map((d, i) => `${xOf(i).toFixed(1)},${yOf(d.cumulativeScore).toFixed(1)}`).join(' ');
+  const areaPath =
+    pts.length > 1
+      ? `M ${xOf(0).toFixed(1)},${yZero.toFixed(1)} ` +
+        pts.map((d, i) => `L ${xOf(i).toFixed(1)},${yOf(d.cumulativeScore).toFixed(1)}`).join(' ') +
+        ` L ${xOf(pts.length - 1).toFixed(1)},${yZero.toFixed(1)} Z`
+      : '';
+
+  const ticks = Array.from(new Set([maxVal, 0, minVal])).sort((a, b) => b - a);
+  const firstDate = (pts[0].date || '').slice(5);
+  const midDate = pts.length > 2 ? (pts[Math.floor(pts.length / 2)].date || '').slice(5) : '';
+  const lastDate = (pts[pts.length - 1].date || '').slice(5);
 
   return `
-    <div class="ledger-item ${isLeader ? 'is-leader' : ''}">
-      <button type="button" class="ledger-row-main" data-action="toggle-lol-player" data-riot-id="${escapeHtml(p.riotId)}" aria-expanded="${isExpanded}">
-        <div class="player-identity">
-          <span class="rank-num tabular">${p.rank ?? '—'}</span>
-          <span class="player-name">${escapeHtml(p.riotId)}</span>
-        </div>
-        <div class="ledger-col-att align-right">
-          <div class="cell-primary tabular">${p.games} 場</div>
-          <div class="cell-secondary tabular">${p.games > 0 ? formatPct1(p.winRate) : '—'}</div>
-        </div>
-        <div class="ledger-col-fan align-right">
-          ${
-            sortBy === 'penalty'
-              ? `
-            <div class="cell-primary tabular">${p.games > 0 ? formatNumber(p.avgDamage) : '—'} 傷</div>
-            <div class="cell-secondary tabular">死 ${p.games > 0 ? formatDecimal(p.avgDeaths, 1) : '—'} · ${p.games > 0 ? formatDecimal(p.kda, 2) : '—'} KDA</div>
-          `
-              : `
-            <div class="cell-primary tabular ${scoreTone}">${p.games > 0 ? `${p.penaltyPoints} 分` : '—'}</div>
-            <div class="cell-secondary tabular">死 ${p.games > 0 ? formatDecimal(p.avgDeaths, 1) : '—'} · ${p.games > 0 ? formatDecimal(p.kda, 2) : '—'} KDA</div>
-          `
-          }
-        </div>
-        <div class="ledger-col-score align-right">
-          ${sortBy === 'penalty' ? penaltyCol : dmgCol}
-        </div>
-      </button>
+    <svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="弱者分數走勢圖">
+      <defs>
+        <linearGradient id="mkvScoreFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#9e632b" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#9e632b" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+      ${ticks
+        .map((t) => {
+          const y = yOf(t).toFixed(1);
+          const isZero = t === 0;
+          return `
+            <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${isZero ? '#7d6d5f' : '#dfd6ca'}" stroke-width="${isZero ? 1.2 : 1}" ${isZero ? 'stroke-dasharray="4 3"' : ''} />
+            <text x="${padL - 6}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" font-size="11" font-weight="700" fill="#7d6d5f">${t > 0 ? `+${t}` : t}</text>
+          `;
+        })
+        .join('')}
       ${
-        isExpanded
+        minVal <= -3
+          ? `<line x1="${padL}" y1="${yFloor.toFixed(1)}" x2="${W - padR}" y2="${yFloor.toFixed(1)}" stroke="#9e632b" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2 3" />`
+          : ''
+      }
+      ${areaPath ? `<path d="${areaPath}" fill="url(#mkvScoreFill)" />` : ''}
+      ${
+        pts.length > 1
+          ? `<polyline points="${polyPoints}" fill="none" stroke="#1c1611" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />`
+          : ''
+      }
+      ${pts
+        .map((d, i) => {
+          const cx = xOf(i).toFixed(1);
+          const cy = yOf(d.cumulativeScore).toFixed(1);
+          const fill = d.shortGameUnscored
+            ? '#faf8f5'
+            : d.appliedDelta > 0
+              ? '#8c3424'
+              : d.appliedDelta < 0
+                ? '#9e632b'
+                : '#1c1611';
+          const stroke = d.shortGameUnscored ? '#7d6d5f' : '#faf8f5';
+          const tip = `${d.dateTime} · ${d.championName} · ${d.shortGameUnscored ? '未滿8:00不計分' : d.appliedDelta > 0 ? '+1分' : d.appliedDelta < 0 ? '-1分' : '0分'} · 累計 ${d.cumulativeScore} 分`;
+          return `<circle cx="${cx}" cy="${cy}" r="4.2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"><title>${escapeHtml(tip)}</title></circle>`;
+        })
+        .join('')}
+      <text x="${padL}" y="${H - 6}" text-anchor="start" font-size="11" font-weight="700" fill="#7d6d5f">${escapeHtml(firstDate)}</text>
+      ${midDate ? `<text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="#7d6d5f">${escapeHtml(midDate)}</text>` : ''}
+      <text x="${W - padR}" y="${H - 6}" text-anchor="end" font-size="11" font-weight="700" fill="#7d6d5f">${escapeHtml(lastDate)}</text>
+    </svg>
+  `;
+}
+
+function renderDamageTrendSvg(history, avgDamage) {
+  if (!history || history.length === 0) {
+    return `<div class="lol-muted" style="padding:28px 0; text-align:center;">暫無傷害走勢</div>`;
+  }
+  const pts = history.slice(-18);
+  const W = 460;
+  const H = 190;
+  const padL = 40;
+  const padR = 16;
+  const padT = 18;
+  const padB = 28;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const maxDmg = Math.max(10000, ...pts.map((d) => d.damageToChampions || 0));
+  const yOf = (v) => padT + ((maxDmg - v) / maxDmg) * plotH;
+  const slotW = plotW / pts.length;
+  const barW = Math.max(8, Math.min(24, slotW * 0.62));
+  const avgY = yOf(avgDamage || 0);
+
+  const fmtK = (n) => `${Math.round(n / 1000)}k`;
+  const firstDate = (pts[0].date || '').slice(5);
+  const lastDate = (pts[pts.length - 1].date || '').slice(5);
+
+  return `
+    <svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="最近每場傷害走勢圖">
+      ${[maxDmg, maxDmg / 2, 0]
+        .map((v) => {
+          const y = yOf(v).toFixed(1);
+          return `
+            <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${v === 0 ? '#7d6d5f' : '#dfd6ca'}" stroke-width="1" />
+            <text x="${padL - 6}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" font-size="11" font-weight="700" fill="#7d6d5f">${fmtK(v)}</text>
+          `;
+        })
+        .join('')}
+      ${pts
+        .map((d, i) => {
+          const dmg = Number(d.damageToChampions) || 0;
+          const x = padL + i * slotW + (slotW - barW) / 2;
+          const y = yOf(dmg);
+          const h = Math.max(2, padT + plotH - y);
+          const fill = d.win ? '#1c1611' : '#c6b8a6';
+          const tip = `${d.dateTime} · ${d.championName} (${d.win ? '勝' : '敗'}) · 傷害 ${formatNumber(dmg)} · KDA ${d.kills}/${d.deaths}/${d.assists}`;
+          return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${fill}"><title>${escapeHtml(tip)}</title></rect>`;
+        })
+        .join('')}
+      ${
+        avgDamage > 0
           ? `
-        <div class="ledger-detail">
-          <div class="detail-grid">
-            <div>
-              <div class="detail-stat-label">低輸出分</div>
-              <div class="detail-stat-val tabular ${scoreTone}">${p.penaltyPoints} 分（+${p.penaltyAdded || 0} / -${p.carryReduced || 0}）</div>
-            </div>
-            <div>
-              <div class="detail-stat-label">SUP 豁免</div>
-              <div class="detail-stat-val tabular">${p.supportExemptCount} 次</div>
-            </div>
-            <div>
-              <div class="detail-stat-label">勝 / 敗</div>
-              <div class="detail-stat-val tabular">${p.wins} 勝 ${p.losses} 敗</div>
-            </div>
-            <div>
-              <div class="detail-stat-label">場均擊殺 / 死亡 / 助攻</div>
-              <div class="detail-stat-val tabular">${formatDecimal(p.avgKills)} / ${formatDecimal(p.avgDeaths)} / ${formatDecimal(p.avgAssists)}</div>
-            </div>
-            <div>
-              <div class="detail-stat-label">場均承傷</div>
-              <div class="detail-stat-val tabular">${formatNumber(p.avgDamageTaken)}</div>
-            </div>
-            <div>
-              <div class="detail-stat-label">單場最高傷害</div>
-              <div class="detail-stat-val tabular">${p.maxDamage > 0 ? `${formatNumber(p.maxDamage)}${p.maxDamageChamp ? ` (${escapeHtml(p.maxDamageChamp)})` : ''}` : '—'}</div>
-            </div>
-            <div>
-              <div class="detail-stat-label">隊內傷害佔比</div>
-              <div class="detail-stat-val tabular">${p.games > 0 ? formatPct1(p.avgDamageShare) : '—'}</div>
-            </div>
-            <div>
-              <div class="detail-stat-label">質變次數</div>
-              <div class="detail-stat-val tabular">${p.transmuteTotal} 次</div>
-            </div>
-            <div style="grid-column: 1 / -1;">
-              <div class="detail-stat-label">常用英雄</div>
-              <div class="detail-stat-val">${escapeHtml(topChampsText)}</div>
-            </div>
-          </div>
-        </div>
+        <line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}" stroke="#9e632b" stroke-width="1.6" stroke-dasharray="5 3" />
+        <text x="${W - padR}" y="${Math.max(12, avgY - 4).toFixed(1)}" text-anchor="end" font-size="11" font-weight="800" fill="#9e632b">均 ${formatNumber(avgDamage)}</text>
       `
           : ''
       }
+      <text x="${padL}" y="${H - 6}" text-anchor="start" font-size="11" font-weight="700" fill="#7d6d5f">${escapeHtml(firstDate)}</text>
+      <text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="#7d6d5f">深色勝 · 淺色敗</text>
+      <text x="${W - padR}" y="${H - 6}" text-anchor="end" font-size="11" font-weight="700" fill="#7d6d5f">${escapeHtml(lastDate)}</text>
+    </svg>
+  `;
+}
+
+function renderPlayerDetailView(player, allPlayers) {
+  const scoreTone = player.penaltyPoints > 0 ? 'val-neg' : player.penaltyPoints < 0 ? 'val-pos' : '';
+  const topAugs = (player.personalAugments || []).slice(0, 15);
+  const topChamps = (player.champStats || []).slice(0, 12);
+  const recent = player.recentMatches || [];
+
+  return `
+    <div class="player-detail-bar">
+      <button type="button" class="btn btn-outline btn-sm" data-action="select-lol-player" data-riot-id="">← 返回排行榜</button>
+      <select class="select" style="width:auto; min-width:190px;" data-action="jump-lol-player" aria-label="切換玩家">
+        ${allPlayers
+          .map(
+            (p) =>
+              `<option value="${escapeHtml(p.riotId)}" ${p.riotId === player.riotId ? 'selected' : ''}>${escapeHtml(p.riotId)}</option>`
+          )
+          .join('')}
+      </select>
+    </div>
+
+    <div class="player-detail-identity">
+      <h2 class="player-detail-name">${escapeHtml(player.riotId)}</h2>
+      ${player.rank ? `<span class="metric-pill is-dark tabular">#${player.rank}</span>` : ''}
+      ${renderWeaknessPill(player.penaltyPoints, player.games > 0)}
+      <span class="tabular" style="font-size:14px; font-weight:700; color:var(--text-secondary);">
+        開黑 ${player.games} 場 · ${player.wins} 勝 ${player.losses} 敗 (${player.games > 0 ? formatPct1(player.winRate) : '—'})
+      </span>
+    </div>
+
+    <section class="section-block">
+      <div class="section-header">
+        <h2 class="section-title">個人數據總覽</h2>
+      </div>
+      <div class="player-kpi-grid">
+        <div>
+          <div class="detail-stat-label">弱者分數</div>
+          <div class="detail-stat-val tabular ${scoreTone}">${player.penaltyPoints} 分（+${player.penaltyAdded || 0} / -${player.carryReduced || 0}）</div>
+        </div>
+        <div>
+          <div class="detail-stat-label">勝率</div>
+          <div class="detail-stat-val tabular">${player.games > 0 ? formatPct1(player.winRate) : '—'}（${player.wins}勝 ${player.losses}敗）</div>
+        </div>
+        <div>
+          <div class="detail-stat-label">場均傷害 · 隊內佔比</div>
+          <div class="detail-stat-val tabular">${player.games > 0 ? `${formatNumber(player.avgDamage)} · ${formatPct1(player.avgDamageShare)}` : '—'}</div>
+        </div>
+        <div>
+          <div class="detail-stat-label">場均死亡 · KDA</div>
+          <div class="detail-stat-val tabular">${player.games > 0 ? `${formatDecimal(player.avgDeaths, 1)} 死 · ${formatDecimal(player.kda, 2)}` : '—'}</div>
+        </div>
+        <div>
+          <div class="detail-stat-label">場均擊殺 / 死亡 / 助攻</div>
+          <div class="detail-stat-val tabular">${player.games > 0 ? `${formatDecimal(player.avgKills, 1)} / ${formatDecimal(player.avgDeaths, 1)} / ${formatDecimal(player.avgAssists, 1)}` : '—'}</div>
+        </div>
+        <div>
+          <div class="detail-stat-label">場均承傷</div>
+          <div class="detail-stat-val tabular">${player.games > 0 ? formatNumber(player.avgDamageTaken) : '—'}</div>
+        </div>
+        <div>
+          <div class="detail-stat-label">SUP 豁免次數</div>
+          <div class="detail-stat-val tabular">${player.supportExemptCount} 次</div>
+        </div>
+        <div>
+          <div class="detail-stat-label">質變次數 · 勝率</div>
+          <div class="detail-stat-val tabular">${player.transmuteTotal} 次${player.transmuteGames > 0 ? ` · ${formatPct1(player.transmuteWinRate)}` : ''}</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <div class="section-header">
+        <h2 class="section-title">走勢 Trend</h2>
+      </div>
+      <div class="trend-grid">
+        <div class="trend-panel">
+          <div class="trend-panel-head">
+            <h3 class="trend-panel-title">弱者分數走勢</h3>
+            ${renderWeaknessPill(player.penaltyPoints, player.games > 0)}
+          </div>
+          ${renderScoreTrendSvg(player.history)}
+        </div>
+        <div class="trend-panel">
+          <div class="trend-panel-head">
+            <h3 class="trend-panel-title">每場傷害走勢</h3>
+            <span class="metric-pill is-neutral tabular">均 ${player.games > 0 ? formatNumber(player.avgDamage) : '—'}</span>
+          </div>
+          ${renderDamageTrendSvg(player.history, player.avgDamage)}
+        </div>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <div class="section-header">
+        <h2 class="section-title">個人增幅裝置統計</h2>
+        <span class="metric-pill is-pos tabular">質變 ${player.transmuteTotal} 次</span>
+      </div>
+      ${
+        topAugs.length === 0
+          ? `<div class="editorial-card" style="color:var(--text-tertiary);">暫無增幅紀錄</div>`
+          : `
+        <div class="pub-table">
+          <div class="pub-head pub-cols-aug">
+            <div>增幅裝置</div>
+            <div class="align-right">次數</div>
+            <div class="align-center">勝率</div>
+            <div class="align-right">場均傷害</div>
+          </div>
+          ${topAugs
+            .map((a) => {
+              const r = a.rarity === 'prismatic' ? 'prismatic' : a.rarity === 'gold' ? 'gold' : 'silver';
+              return `
+                <div class="pub-row pub-cols-aug">
+                  <div style="min-width:0;">
+                    <span class="lol-aug-tag is-${r} ${a.isTransmute ? 'is-transmute' : ''}">
+                      <span class="lol-aug-tier">${rarityLabel(r)}</span>
+                      <span>${escapeHtml(a.name)}</span>
+                    </span>
+                  </div>
+                  <div class="align-right tabular" style="font-weight:800;">${a.picks}</div>
+                  <div class="align-center">${renderWinRatePill(a.winRate, a.picks > 0)}</div>
+                  <div class="align-right tabular" style="font-weight:700;">${formatNumber(a.avgDamage)}</div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `
+      }
+    </section>
+
+    <section class="section-block">
+      <div class="section-header">
+        <h2 class="section-title">常用英雄統計</h2>
+      </div>
+      ${
+        topChamps.length === 0
+          ? `<div class="editorial-card" style="color:var(--text-tertiary);">暫無英雄紀錄</div>`
+          : `
+        <div class="pub-table">
+          <div class="pub-head pub-cols-champ">
+            <div>英雄</div>
+            <div class="align-right">場數</div>
+            <div class="align-center">勝率</div>
+            <div class="align-right">場均傷害</div>
+            <div class="align-right">KDA</div>
+          </div>
+          ${topChamps
+            .map(
+              (c) => `
+            <div class="pub-row pub-cols-champ">
+              <div class="lol-champ-name">${escapeHtml(c.name)}</div>
+              <div class="align-right tabular" style="font-weight:800;">${c.games}</div>
+              <div class="align-center">${renderWinRatePill(c.winRate, c.games > 0)}</div>
+              <div class="align-right tabular" style="font-weight:700;">${formatNumber(c.avgDamage)}</div>
+              <div class="align-right tabular" style="font-weight:700;">${formatDecimal(c.kda, 2)}</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      `
+      }
+    </section>
+
+    <section class="section-block">
+      <div class="section-header">
+        <h2 class="section-title">近期開黑對戰（近 10 場）</h2>
+      </div>
+      ${
+        recent.length === 0
+          ? `<div class="editorial-card" style="color:var(--text-tertiary);">暫無對戰紀錄</div>`
+          : `
+        <div class="pub-table">
+          <div class="pub-head pub-cols-recent">
+            <div>日期</div>
+            <div>英雄</div>
+            <div class="align-right">KDA</div>
+            <div class="align-right">傷害</div>
+            <div class="align-right">分數</div>
+          </div>
+          ${recent
+            .map((m) => {
+              const badge = m.shortGameUnscored
+                ? `<span class="lol-unscored-badge">&lt;8:00</span>`
+                : m.penaltyPoints > 0
+                  ? `<span class="lol-penalty-badge tabular">+1</span>`
+                  : m.penaltyPoints < 0
+                    ? `<span class="lol-carry-badge tabular">-1</span>`
+                    : m.supportExempt
+                      ? `<span class="lol-sup-badge is-exempt">SUP</span>`
+                      : `<span class="metric-pill is-neutral tabular" style="min-width:36px; height:22px; font-size:12px;">0</span>`;
+              return `
+                <div class="pub-row pub-cols-recent">
+                  <div class="tabular" style="font-size:13px; color:var(--text-tertiary);">${escapeHtml((m.date || '').slice(5))}</div>
+                  <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                    <span class="lol-wl-badge ${m.win ? 'is-win' : 'is-loss'}">${m.win ? '勝' : '敗'}</span>
+                    <span class="lol-champ-name" style="font-size:15px;">${escapeHtml(m.championName)}</span>
+                  </div>
+                  <div class="align-right tabular" style="font-weight:700;">${m.kills}/${m.deaths}/${m.assists}</div>
+                  <div class="align-right tabular" style="font-weight:700;">${formatNumber(m.damageToChampions)}</div>
+                  <div class="align-right">${badge}</div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `
+      }
+    </section>
+  `;
+}
+
+function renderStandingRow(p) {
+  const isLeader = p.rank === 1 && p.games > 0;
+  return `
+    <div class="ledger-item ${isLeader ? 'is-leader' : ''}">
+      <button type="button" class="lol-rank-row" data-action="select-lol-player" data-riot-id="${escapeHtml(p.riotId)}">
+        <span class="rank-num tabular">${p.rank ?? '—'}</span>
+        <span class="player-name is-single-line">${escapeHtml(p.riotId)}</span>
+        <span class="cell-primary align-right tabular">${p.games} 場</span>
+        <span class="align-right">${renderWeaknessPill(p.penaltyPoints, p.games > 0)}</span>
+      </button>
     </div>
   `;
 }
 
 function renderStandingsTab(state, standings) {
-  const { awards, statLeaders, sortBy } = standings;
-
-  const awardCards = [
-    {
-      label: '最高分（最戇鳩）',
-      player: awards.penaltyKing?.riotId || '—',
-      val: awards.penaltyKing ? `${awards.penaltyKing.penaltyPoints} 分` : '—',
-      isNeg: Boolean(awards.penaltyKing),
-    },
-    {
-      label: '輸出王',
-      player: awards.dmgKing?.riotId || '—',
-      val: awards.dmgKing ? `${formatNumber(awards.dmgKing.avgDamage)} / 場` : '—',
-    },
-    {
-      label: '送頭王',
-      player: awards.deathKing?.riotId || '—',
-      val: awards.deathKing ? `${formatDecimal(awards.deathKing.avgDeaths, 1)} 死 / 場` : '—',
-    },
-    {
-      label: '承傷王',
-      player: awards.tankKing?.riotId || '—',
-      val: awards.tankKing ? `${formatNumber(awards.tankKing.avgDamageTaken)} / 場` : '—',
-    },
-    {
-      label: '單場最高傷',
-      player: awards.singleGameDmg?.riotId || '—',
-      val: awards.singleGameDmg
-        ? `${formatNumber(awards.singleGameDmg.maxDamage)}${awards.singleGameDmg.maxDamageChamp ? ` · ${awards.singleGameDmg.maxDamageChamp}` : ''}`
-        : '—',
-    },
-    {
-      label: '質變狂魔',
-      player: awards.transmuteKing?.riotId || '—',
-      val: awards.transmuteKing ? `${awards.transmuteKing.transmuteTotal} 次` : '—',
-    },
-  ];
+  const selectedId = state.lolSelectedPlayer || '';
+  if (selectedId) {
+    const target = standings.allOrdered.find((p) => p.riotId === selectedId);
+    if (target) {
+      return renderPlayerDetailView(target, standings.allOrdered);
+    }
+  }
 
   return `
     <div class="toolbar-row">
-      ${renderPeriodSegmented(state.lolPeriod)}
+      ${renderPeriodSegmented()}
       <button type="button" class="btn btn-outline btn-sm" data-action="export-lol-excel">匯出 Excel</button>
     </div>
 
     <section class="section-block">
       <div class="section-header">
         <h2 class="section-title">排名</h2>
-        <div class="segmented" role="group" aria-label="排序方式">
-          <button type="button" class="segmented-btn ${sortBy === 'penalty' ? 'is-active' : ''}" data-action="switch-lol-sort" data-sort="penalty">低輸出分</button>
-          <button type="button" class="segmented-btn ${sortBy === 'avgDamage' ? 'is-active' : ''}" data-action="switch-lol-sort" data-sort="avgDamage">場均傷害</button>
-        </div>
       </div>
       ${
         standings.allOrdered.length === 0
           ? `<div class="editorial-card" style="color: var(--text-tertiary);">暫無追蹤玩家</div>`
           : `
         <div class="ledger-card">
-          <div class="ledger-head">
-            <div>排名 / 玩家</div>
-            <div class="align-right">場數 / 勝率</div>
-            <div class="align-right">${sortBy === 'penalty' ? '場均傷害 / 死亡' : '低輸出分 / 死亡'}</div>
-            <div class="align-right">${sortBy === 'penalty' ? '低輸出分' : '場均傷害'}</div>
+          <div class="lol-rank-head">
+            <div>#</div>
+            <div>玩家</div>
+            <div class="align-right">場數</div>
+            <div class="align-right">弱者分數</div>
           </div>
           ${
             standings.qualified.length > 0
-              ? standings.qualified.map((p) => renderStandingRow(state, p, sortBy)).join('')
+              ? standings.qualified.map((p) => renderStandingRow(p)).join('')
               : `<div class="lol-empty-row">暫未有玩家達 ${standings.threshold} 場門檻</div>`
           }
           ${
             standings.unqualified.length > 0
               ? `
             <div class="lol-divider-row">未達門檻（&lt; ${standings.threshold} 場）</div>
-            ${standings.unqualified.map((p) => renderStandingRow(state, p, sortBy)).join('')}
+            ${standings.unqualified.map((p) => renderStandingRow(p)).join('')}
           `
               : ''
           }
@@ -256,111 +517,41 @@ function renderStandingsTab(state, standings) {
       `
       }
     </section>
-
-    <section class="section-block">
-      <div class="section-header">
-        <h2 class="section-title">趣味榜單</h2>
-      </div>
-      <div class="lol-awards-grid">
-        ${awardCards
-          .map(
-            (c) => `
-          <div class="lol-award-card ${c.isNeg ? 'is-neg' : ''}">
-            <div class="lol-award-label">${escapeHtml(c.label)}</div>
-            <div class="lol-award-player">${escapeHtml(c.player)}</div>
-            <div class="lol-award-val tabular">${escapeHtml(c.val)}</div>
-          </div>
-        `
-          )
-          .join('')}
-      </div>
-    </section>
-
-    <section class="section-block">
-      <div class="section-header">
-        <h2 class="section-title">數據總覽</h2>
-      </div>
-      <div class="stats-ledger">
-        <div class="stats-head">
-          <div>玩家</div>
-          <div class="align-right">低輸出分</div>
-          <div class="align-right">場均傷害</div>
-          <div class="align-right">場均死亡</div>
-          <div class="align-right">質變</div>
-        </div>
-        ${standings.allOrdered
-          .map(
-            (p) => `
-          <div class="stats-row">
-            <div class="stats-player-cell">${escapeHtml(p.riotId)}</div>
-            <div class="stats-metric-cell align-right">
-              <span class="stats-mobile-label">低輸出分</span>
-              <span class="stats-cell-num tabular ${statLeaders.maxPenaltyPoints > 0 && p.penaltyPoints === statLeaders.maxPenaltyPoints ? 'val-neg' : p.penaltyPoints < 0 ? 'val-pos' : ''}">${p.games > 0 ? p.penaltyPoints : '—'}</span>
-            </div>
-            <div class="stats-metric-cell align-right">
-              <span class="stats-mobile-label">場均傷害</span>
-              <span class="stats-cell-num tabular ${statLeaders.maxAvgDamage > 0 && p.avgDamage === statLeaders.maxAvgDamage ? 'is-top' : ''}">${p.games > 0 ? formatNumber(p.avgDamage) : '—'}</span>
-            </div>
-            <div class="stats-metric-cell align-right">
-              <span class="stats-mobile-label">場均死亡</span>
-              <span class="stats-cell-num tabular ${statLeaders.maxAvgDeaths > 0 && p.avgDeaths === statLeaders.maxAvgDeaths ? 'is-top' : ''}">${p.games > 0 ? formatDecimal(p.avgDeaths, 1) : '—'}</span>
-            </div>
-            <div class="stats-metric-cell align-right">
-              <span class="stats-mobile-label">質變</span>
-              <span class="stats-cell-num tabular ${statLeaders.maxTransmute > 0 && p.transmuteTotal === statLeaders.maxTransmute ? 'is-top' : ''}">${p.transmuteTotal}</span>
-            </div>
-          </div>
-        `
-          )
-          .join('')}
-      </div>
-    </section>
-
-    <section class="section-block">
-      <div class="section-header">
-        <h2 class="section-title">計分規則</h2>
-      </div>
-      <div class="formula-box">
-        <div><strong>低輸出分（越高分越戇鳩 · 2027 年起計 · 須 ≥ 4 位名單內玩家同隊）</strong></div>
-        <ul>
-          <li>勝場：隊內輸出最高（第 1 名）-1 分（最低封頂 -3 分）；輸出最低（第 5 名）+1 分</li>
-          <li>敗場：隊內輸出最低兩位（第 4、第 5 名）各 +1 分</li>
-          <li>Support 豁免：出 ≥ 3 件輔助裝（軟輔／治療護盾裝，坦克裝不計）不加分，亦不順延累及上一名</li>
-        </ul>
-      </div>
-    </section>
   `;
 }
 
-function renderParticipantRow(p, isTracked) {
+function renderParticipantRow(p, isTracked, shortGameUnscored = false) {
   const winCls = p.win ? 'is-win' : 'is-loss';
   const kdaText = `${p.kills} / ${p.deaths} / ${p.assists}`;
-  const penaltyBadge =
-    p.penaltyPoints > 0
+  const penaltyBadge = shortGameUnscored
+    ? ''
+    : p.penaltyPoints > 0
       ? `<span class="lol-penalty-badge tabular">+1 分</span>`
       : p.penaltyPoints < 0
         ? `<span class="lol-carry-badge tabular">-1 分</span>`
         : '';
-  const supBadge = p.supportExempt
-    ? `<span class="lol-sup-badge is-exempt">SUP 豁免</span>`
-    : p.isSupport
-      ? `<span class="lol-sup-badge">SUP</span>`
-      : '';
+  const supBadge = shortGameUnscored
+    ? ''
+    : p.supportExempt
+      ? `<span class="lol-sup-badge is-exempt">SUP 豁免</span>`
+      : p.isSupport
+        ? `<span class="lol-sup-badge">SUP</span>`
+        : '';
 
   return `
     <div class="lol-player-row ${isTracked ? 'is-tracked' : ''}">
       <div class="lol-player-top">
         <div class="lol-player-id">
           <span class="lol-wl-badge ${winCls}">${p.win ? '勝' : '敗'}</span>
-          ${penaltyBadge}
-          ${supBadge}
           <span class="lol-champ-name">${escapeHtml(p.championName)}</span>
           <span class="lol-riot-id">${escapeHtml(p.canonicalRiotId || p.riotId)}</span>
+          ${penaltyBadge}
+          ${supBadge}
         </div>
         <div class="lol-player-metrics tabular">
           <span class="lol-metric-kda">${kdaText}</span>
-          <span class="lol-metric-dmg">傷 <strong>${formatNumber(p.damageToChampions)}</strong> (${formatPct1(p.damageShare)})</span>
-          <span class="lol-metric-taken">承 ${formatNumber(p.damageTaken)}</span>
+          <span class="lol-metric-dmg">傷害 <strong>${formatNumber(p.damageToChampions)}</strong> (${formatPct1(p.damageShare)})</span>
+          <span class="lol-metric-taken">承傷 ${formatNumber(p.damageTaken)}</span>
         </div>
       </div>
       <div class="lol-player-extras">
@@ -382,8 +573,8 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
 
   return `
     <div class="toolbar-row">
-      ${renderPeriodSegmented(state.lolPeriod)}
-      <span class="tabular" style="font-size:14px; font-weight:600; color:var(--text-secondary);">共 ${filtered.length} 場</span>
+      ${renderPeriodSegmented()}
+      <span class="tabular" style="font-size:14px; font-weight:700; color:var(--text-secondary);">共 ${filtered.length} 場</span>
     </div>
 
     <section class="section-block">
@@ -422,6 +613,7 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
                       <span class="round-date tabular">${escapeHtml(m.dateTime || m.date)}</span>
                       <span class="round-meta tabular">${formatDuration(m.durationSec)}</span>
                       <span class="round-meta">${partySize >= 4 ? `${partySize} 人開黑` : partySize === 1 ? '單排' : `${partySize} 人散排`}</span>
+                      ${m.shortGameUnscored ? `<span class="lol-unscored-badge">未滿 8:00 不計分</span>` : ''}
                     </div>
                     <div class="lol-match-actions">
                       <button type="button" class="btn btn-outline btn-sm" data-action="toggle-lol-match" data-game-id="${escapeHtml(m.gameId)}" aria-expanded="${isExpanded}">
@@ -434,7 +626,7 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
                     !isExpanded
                       ? `
                     <div class="lol-match-body">
-                      ${friends.map((p) => renderParticipantRow(p, true)).join('')}
+                      ${friends.map((p) => renderParticipantRow(p, true, Boolean(m.shortGameUnscored))).join('')}
                     </div>
                   `
                       : `
@@ -444,7 +636,11 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
                         ${blueTeam
                           .map((p) => {
                             const tp = matchTrackedPlayer(p, trackedIndex);
-                            return renderParticipantRow(tp ? { ...p, canonicalRiotId: tp.riotId } : p, Boolean(tp));
+                            return renderParticipantRow(
+                              tp ? { ...p, canonicalRiotId: tp.riotId } : p,
+                              Boolean(tp),
+                              Boolean(m.shortGameUnscored)
+                            );
                           })
                           .join('')}
                       </div>
@@ -453,7 +649,11 @@ function renderMatchListTab(state, matches, trackedIndex, title, filterKey) {
                         ${redTeam
                           .map((p) => {
                             const tp = matchTrackedPlayer(p, trackedIndex);
-                            return renderParticipantRow(tp ? { ...p, canonicalRiotId: tp.riotId } : p, Boolean(tp));
+                            return renderParticipantRow(
+                              tp ? { ...p, canonicalRiotId: tp.riotId } : p,
+                              Boolean(tp),
+                              Boolean(m.shortGameUnscored)
+                            );
                           })
                           .join('')}
                       </div>
@@ -499,9 +699,9 @@ export function renderLolAugmentListHtml(state, augments) {
               <span>${escapeHtml(a.name)}</span>
             </span>
           </div>
-          <div class="lol-aug-stat-val tabular">
+          <div class="lol-aug-stat-val tabular" style="display:flex; align-items:center; gap:8px;">
             <strong>${a.picks} 次</strong>
-            <span class="cell-secondary" style="margin-left:10px;">${formatPct1(a.winRate)}</span>
+            ${renderWinRatePill(a.winRate, a.picks > 0)}
           </div>
         </div>
       `;
@@ -522,7 +722,7 @@ function renderAugmentsTab(state, augmentStats) {
   return `
     <div class="toolbar-row">
       <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-        ${renderPeriodSegmented(state.lolPeriod)}
+        ${renderPeriodSegmented()}
         <div class="segmented" role="group" aria-label="場次範圍">
           <button type="button" class="segmented-btn ${state.lolAugScope === 'party' ? 'is-active' : ''}" data-action="switch-lol-aug-scope" data-scope="party">開黑</button>
           <button type="button" class="segmented-btn ${state.lolAugScope === 'all' ? 'is-active' : ''}" data-action="switch-lol-aug-scope" data-scope="all">全部</button>
@@ -561,7 +761,7 @@ function renderAugmentsTab(state, augmentStats) {
             </div>
             <div class="stats-metric-cell align-right">
               <span class="stats-mobile-label">總質變</span>
-              <span class="stats-cell-num tabular ${leaders.maxTransmute > 0 && p.transmuteTotal === leaders.maxTransmute ? 'is-top' : ''}">${p.transmuteTotal}</span>
+              <span class="metric-pill ${leaders.maxTransmute > 0 && p.transmuteTotal === leaders.maxTransmute ? 'is-pos' : 'is-neutral'} tabular">${p.transmuteTotal}</span>
             </div>
             <div class="stats-metric-cell align-right">
               <span class="stats-mobile-label">金級</span>
@@ -698,7 +898,6 @@ function renderSettingsTab(state, partyCount, soloCount) {
           <a href="/api/lol/sync-script/autosync.command" class="btn btn-outline" download="MKV_AutoSync_LoL.command">下載自動同步檔 (.command)</a>
           <button type="button" class="btn btn-outline" data-action="copy-lol-sync-cmd" data-origin="${escapeHtml(origin)}">手動同步指令</button>
           <button type="button" class="btn btn-ghost" data-action="copy-lol-uninstall-cmd" data-origin="${escapeHtml(origin)}">停用自動同步</button>
-          <button type="button" class="btn btn-ghost" data-action="rotate-lol-token">重設 Token</button>
         </div>
       </div>
     </section>
@@ -712,10 +911,10 @@ export function renderLolView(state) {
   const allClassified = classifyMatches(allMatches, state.lolPlayers || []);
 
   const threshold = state.lolConfig?.minGamesThreshold || 5;
-  const sortBy = state.lolSortBy || 'penalty';
-  const standings = computeLolStandings(state.lolPlayers || [], party, threshold, sortBy);
+  const standings = computeLolStandings(state.lolPlayers || [], party, threshold, 'penalty');
   const augPool = state.lolAugScope === 'all' ? [...party, ...solo] : party;
   const augmentStats = computeAugmentStats(state.lolPlayers || [], augPool, state.lolAugPlayer || 'ALL');
+  const { awards } = standings;
 
   let bodyHtml = '';
   if (state.lolTab === 'standings') {
@@ -746,22 +945,64 @@ export function renderLolView(state) {
             </div>
           </div>
 
-          <div class="kpi-rail">
-            <div class="kpi-item">
-              <div class="kpi-label">開黑場數</div>
-              <div class="kpi-value tabular">${standings.totalPartyMatches}</div>
+          <div class="hero-awards-rail">
+            <div class="hero-row-label">頂尖排行榜</div>
+            <div class="hero-awards-grid">
+              <div class="kpi-item hero-award-item is-featured">
+                <div class="kpi-label">弱者</div>
+                <div class="kpi-value is-highlight">${awards.penaltyKing ? escapeHtml(shortName(awards.penaltyKing.riotId)) : '—'}</div>
+                <div class="kpi-sub tabular">${awards.penaltyKing ? `${awards.penaltyKing.penaltyPoints} 分` : '—'}</div>
+              </div>
+              <div class="kpi-item hero-award-item">
+                <div class="kpi-label">輸出王</div>
+                <div class="kpi-value">${awards.dmgKing ? escapeHtml(shortName(awards.dmgKing.riotId)) : '—'}</div>
+                <div class="kpi-sub tabular">${awards.dmgKing ? `均 ${formatNumber(awards.dmgKing.avgDamage)}` : '—'}</div>
+              </div>
+              <div class="kpi-item hero-award-item">
+                <div class="kpi-label">送頭王</div>
+                <div class="kpi-value">${awards.deathKing ? escapeHtml(shortName(awards.deathKing.riotId)) : '—'}</div>
+                <div class="kpi-sub tabular">${awards.deathKing ? `均 ${formatDecimal(awards.deathKing.avgDeaths, 1)} 死` : '—'}</div>
+              </div>
+              <div class="kpi-item hero-award-item">
+                <div class="kpi-label">質變王</div>
+                <div class="kpi-value">${awards.transmuteKing ? escapeHtml(shortName(awards.transmuteKing.riotId)) : '—'}</div>
+                <div class="kpi-sub tabular">${awards.transmuteKing ? `${awards.transmuteKing.transmuteTotal} 次` : '—'}</div>
+              </div>
+              <div class="kpi-item hero-award-item">
+                <div class="kpi-label">沙包王</div>
+                <div class="kpi-value">${awards.tankKing ? escapeHtml(shortName(awards.tankKing.riotId)) : '—'}</div>
+                <div class="kpi-sub tabular">${awards.tankKing ? `均 ${formatNumber(awards.tankKing.avgDamageTaken)}` : '—'}</div>
+              </div>
             </div>
-            <div class="kpi-item">
-              <div class="kpi-label">最高分（最戇鳩）</div>
-              <div class="kpi-value is-highlight">${standings.awards.penaltyKing ? `${escapeHtml(standings.awards.penaltyKing.riotId.split('#')[0])} · ${standings.awards.penaltyKing.penaltyPoints}分` : '—'}</div>
-            </div>
-            <div class="kpi-item">
-              <div class="kpi-label">輸出榜首</div>
-              <div class="kpi-value">${standings.awards.dmgKing ? escapeHtml(standings.awards.dmgKing.riotId.split('#')[0]) : '—'}</div>
-            </div>
-            <div class="kpi-item">
-              <div class="kpi-label">單場最高傷害</div>
-              <div class="kpi-value tabular">${standings.awards.singleGameDmg ? formatNumber(standings.awards.singleGameDmg.maxDamage) : '—'}</div>
+          </div>
+
+          <div class="hero-records-rail">
+            <div class="hero-records-grid">
+              <div class="kpi-item">
+                <div class="kpi-label">開黑總場數</div>
+                <div class="kpi-value tabular">${standings.totalPartyMatches}</div>
+                <div class="kpi-sub tabular">2027 賽季</div>
+              </div>
+              <div class="kpi-item">
+                <div class="kpi-label">單場最高傷害</div>
+                <div class="kpi-value tabular">${awards.singleGameDmg ? formatNumber(awards.singleGameDmg.maxDamage) : '—'}</div>
+                <div class="kpi-sub">${awards.singleGameDmg ? `${escapeHtml(shortName(awards.singleGameDmg.riotId))}${awards.singleGameDmg.maxDamageChamp ? ` · ${escapeHtml(awards.singleGameDmg.maxDamageChamp)}` : ''}` : '—'}</div>
+              </div>
+              <div class="kpi-item">
+                <div class="kpi-label">單場最多死亡</div>
+                <div class="kpi-value tabular">${awards.singleGameDeaths ? `${awards.singleGameDeaths.maxDeaths} 死` : '—'}</div>
+                <div class="kpi-sub">${awards.singleGameDeaths ? `${escapeHtml(shortName(awards.singleGameDeaths.riotId))}${awards.singleGameDeaths.maxDeathsChamp ? ` · ${escapeHtml(awards.singleGameDeaths.maxDeathsChamp)}` : ''}` : '—'}</div>
+              </div>
+              <div class="kpi-item">
+                <div class="kpi-label">單場最高承傷</div>
+                <div class="kpi-value tabular">${awards.singleGameTaken ? formatNumber(awards.singleGameTaken.maxTaken) : '—'}</div>
+                <div class="kpi-sub">${awards.singleGameTaken ? `${escapeHtml(shortName(awards.singleGameTaken.riotId))}${awards.singleGameTaken.maxTakenChamp ? ` · ${escapeHtml(awards.singleGameTaken.maxTakenChamp)}` : ''}` : '—'}</div>
+              </div>
+              <div class="kpi-item">
+                <div class="kpi-label">單場最高擊殺</div>
+                <div class="kpi-value tabular">${awards.singleGameKills ? `${awards.singleGameKills.maxKills} 殺` : '—'}</div>
+                <div class="kpi-sub">${awards.singleGameKills ? `${escapeHtml(shortName(awards.singleGameKills.riotId))}${awards.singleGameKills.maxKillsChamp ? ` · ${escapeHtml(awards.singleGameKills.maxKillsChamp)}` : ''}` : '—'}</div>
+              </div>
             </div>
           </div>
         </div>
